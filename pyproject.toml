@@ -1,0 +1,40 @@
+[project]
+name = "ai-agent-platform"
+version = "0.1.0"
+description = "Laboratório de estudos de Engenharia de IA"
+readme = "README.md"
+authors = [
+    { name = "Douglas019BR", email = "douglassermarini@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.165.1",
+    "google-genai>=3.7.0",
+    "httpx>=0.29.0",
+    "httpx2>=2.17.1",
+    "pydantic>=2.14.4",
+    "uvicorn>=0.55.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.12,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+mypy_path = "src"
+files = ["src", "tests"]

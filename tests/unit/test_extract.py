@@ -1,0 +1,45 @@
+import json
+
+import pytest
+
+from ai_agent_platform.errors import ContractError
+from ai_agent_platform.extract import build_extract_prompt, parse_extraction
+
+_PAYLOAD = {
+    "title": "Falha no login",
+    "priority": "alta",
+    "deadline": "2026-12-10",
+    "tags": ["login"],
+}
+
+
+def test_build_prompt_includes_text() -> None:
+    assert "Falha no login" in build_extract_prompt("Falha no login")
+
+
+def test_parse_valid_json() -> None:
+    ticket = parse_extraction(json.dumps(_PAYLOAD))
+    assert ticket.title == "Falha no login"
+    assert ticket.priority == "alta"
+    assert ticket.deadline is not None
+    assert ticket.deadline.isoformat() == "2026-12-10"
+    assert ticket.tags == ["login"]
+
+
+def test_parse_fenced_json() -> None:
+    ticket = parse_extraction(f"```json\n{json.dumps(_PAYLOAD)}\n```")
+    assert ticket.title == "Falha no login"
+
+
+@pytest.mark.parametrize(
+    "output",
+    [
+        "não é json",
+        json.dumps({"title": "Falha no login"}),
+        json.dumps({**_PAYLOAD, "priority": "urgente"}),
+        json.dumps({**_PAYLOAD, "deadline": "10/12/2026"}),
+    ],
+)
+def test_invalid_contract_is_rejected(output: str) -> None:
+    with pytest.raises(ContractError, match="contrato"):
+        parse_extraction(output)

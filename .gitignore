@@ -151,6 +151,8 @@ activemq-data/
 
 # Environments
 .env
+.env.*
+!.env.example
 .envrc
 .venv
 env/
@@ -158,6 +160,26 @@ venv/
 ENV/
 env.bak/
 venv.bak/
+
+# Credentials and cloud state
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+service-account*.json
+application_default_credentials.json
+.gcloud/
+.aws/
+.azure/
+.terraform/
+*.tfstate
+*.tfstate.*
+local-data/
+logs/
+traces/
+*.sqlite3
+*.db
 
 # Conda environments
 conda-meta/

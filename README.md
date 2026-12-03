@@ -1,2 +1,135 @@
 # ai-agent-platform
-study and test an agentic plataform
+
+Laboratório pessoal de estudos de Engenharia de IA.
+
+Integração tipada com LLM: API FastAPI + Pydantic, provedor desacoplado por `Protocol` (`LLMProvider`), fake determinístico offline e provedor real Gemini via `google-genai`.
+
+## Pré-requisitos
+
+- Python 3.12+
+- [uv](https://docs.astral.sh/uv/)
+
+```sh
+uv sync
+```
+
+## Executando offline (sem chave, sem rede)
+
+O modo offline usa `FakeLLMProvider`, determinístico e sem chamada de rede. Para ver os três endpoints e dois erros controlados em ação:
+
+```sh
+uv run python -m ai_agent_platform.demo_offline
+```
+
+## Executando com o provedor real (Gemini)
+
+Exige uma chave pessoal no ambiente. `.env.example` é apenas referência de nomes e valores fictícios; o projeto não carrega `.env` automaticamente.
+
+```sh
+export GOOGLE_API_KEY="sua-chave-pessoal"
+export GEMINI_MODEL="gemini-2.0-flash"
+uv run python -m ai_agent_platform.demo
+```
+
+## Subindo a API
+
+O provedor é escolhido no composition root: com `GOOGLE_API_KEY` definida, `serve.py` usa `GeminiProvider`; sem ela, usa `FakeLLMProvider`.
+
+```sh
+uv run python -m ai_agent_platform.serve
+```
+
+## Endpoints
+
+### `POST /chat`
+
+Request:
+
+```json
+{ "message": "Explique o que é RAG." }
+```
+
+Response (`200`):
+
+```json
+{ "response": "RAG é uma arquitetura..." }
+```
+
+### `POST /extract`
+
+Request:
+
+```json
+{ "text": "Cliente reporta falha no login, urgente." }
+```
+
+Response (`200`):
+
+```json
+{
+  "ticket": {
+    "title": "Falha no login",
+    "priority": "alta",
+    "deadline": "2026-12-10",
+    "tags": ["login"]
+  }
+}
+```
+
+### `POST /classify`
+
+Request:
+
+```json
+{ "text": "Meu app não abre", "labels": ["bug", "pergunta", "reclamacao"] }
+```
+
+Response (`200`):
+
+```json
+{ "label": "bug" }
+```
+
+## Tabela de erros
+
+| Status | `type` | Causa |
+|---:|---|---|
+| 422 | (FastAPI/Pydantic) | Entrada inválida: vazia, só espaços, `labels` vazio |
+| 429 | `rate_limit` | Rate limit do provedor (esgotado após retry) |
+| 502 | `authentication` | Falha de autenticação com o provedor |
+| 502 | `provider_error` | Erro não classificado do provedor (inclusive resposta vazia) |
+| 502 | `contract_error` | Structured output não atende ao contrato |
+| 503 | `unavailable` | Provedor indisponível (5xx) |
+| 504 | `timeout` | Tempo limite da requisição excedido |
+
+Corpo de erro (provider/contrato):
+
+```json
+{ "error": { "type": "rate_limit", "message": "Limite de requisições do provedor excedido." } }
+```
+
+Nenhum corpo de erro expõe prompt, texto enviado, saída do modelo ou `GOOGLE_API_KEY`.
+
+## Retry e timeout
+
+- Timeout síncrono de **30s**, configurável via `HttpOptions` no `GeminiProvider`, cobrindo os backends `httpx` e `httpx2`.
+- Retry **somente** para falhas transitórias (429/5xx): até 3 tentativas, backoff exponencial (1s, 2s), com `sleep` injetável nos testes.
+- Timeout e falhas de autenticação **não** entram no retry.
+
+## Limitações conhecidas
+
+- Sem correlation ID (adiado para a Semana 7 — observabilidade distribuída).
+- Sem cancelamento cooperativo: o timeout cobre o caso síncrono; o cancelamento de tarefa assíncrona fica para a Semana 2+.
+- Structured output ainda é JSON no prompt + validação Pydantic após o fato; o `response_schema` nativo do SDK não está aplicado.
+- Provedor real **não validado**: `GOOGLE_API_KEY` não definida e o modelo gratuito da conta segue sem confirmação. Tudo foi testado offline com fakes.
+
+## Testes
+
+```sh
+uv run pytest -q
+uv run ruff format --check src tests
+uv run ruff check src tests
+uv run mypy
+```
+
+Nenhum teste faz chamada real ao provedor.
