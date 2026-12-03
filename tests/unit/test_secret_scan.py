@@ -11,12 +11,13 @@ _SPEC.loader.exec_module(secret_scan)
 
 
 def test_detects_known_secret(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake_key = "AIza" + "1" * 35
     monkeypatch.setattr(secret_scan, "tracked_files", lambda: ["config.py"])
     monkeypatch.setattr(Path, "is_file", lambda self: True)
     monkeypatch.setattr(
         Path,
         "read_text",
-        lambda self, **kwargs: "KEY = 'AIza12345678901234567890123456789012345'",
+        lambda self, **kwargs: f"KEY = '{fake_key}'",
     )
     assert secret_scan.main() == 1
 
