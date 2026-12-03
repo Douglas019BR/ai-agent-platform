@@ -10,8 +10,6 @@ PATTERNS = (
     re.compile(r"AKIA[0-9A-Z]{16}"),
     re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
 )
-SKIP_SUFFIXES = frozenset({".md", ".lock"})
-SKIP_NAMES = frozenset({".env.example"})
 
 
 def tracked_files() -> list[str]:
@@ -23,8 +21,6 @@ def main() -> int:
     findings: list[str] = []
     for name in tracked_files():
         path = Path(name)
-        if path.suffix in SKIP_SUFFIXES or path.name in SKIP_NAMES:
-            continue
         if not path.is_file():
             continue
         text = path.read_text(encoding="utf-8", errors="ignore")
