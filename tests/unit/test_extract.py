@@ -43,3 +43,8 @@ def test_parse_fenced_json() -> None:
 def test_invalid_contract_is_rejected(output: str) -> None:
     with pytest.raises(ContractError, match="contrato"):
         parse_extraction(output)
+
+
+def test_excessive_nesting_is_controlled() -> None:
+    with pytest.raises(ContractError, match="contrato"):
+        parse_extraction("[" * 2000 + "]" * 2000)

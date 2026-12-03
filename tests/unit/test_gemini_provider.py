@@ -54,7 +54,7 @@ class RetryClient:
 
 
 def test_generate_returns_only_text() -> None:
-    provider = GeminiProvider(model="gemini-2.0-flash", client=FakeClient())
+    provider = GeminiProvider(model="gemini-3.6-flash", client=FakeClient())
     assert provider.generate("Explique DI") == "resposta fake"
 
 

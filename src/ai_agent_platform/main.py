@@ -56,14 +56,14 @@ def create_app(provider: LLMProvider) -> FastAPI:
         return JSONResponse(status_code=502, content=body.model_dump())
 
     @app.post("/chat")
-    async def chat(
+    def chat(
         payload: ChatRequest,
         llm: Annotated[LLMProvider, Depends(get_provider)],
     ) -> ChatResponse:
         return ChatResponse(response=llm.generate(payload.message))
 
     @app.post("/extract")
-    async def extract(
+    def extract(
         payload: ExtractRequest,
         llm: Annotated[LLMProvider, Depends(get_provider)],
     ) -> ExtractResponse:
@@ -71,7 +71,7 @@ def create_app(provider: LLMProvider) -> FastAPI:
         return ExtractResponse(ticket=parse_extraction(llm.generate(prompt)))
 
     @app.post("/classify")
-    async def classify(
+    def classify(
         payload: ClassifyRequest,
         llm: Annotated[LLMProvider, Depends(get_provider)],
     ) -> ClassifyResponse:

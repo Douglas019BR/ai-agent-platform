@@ -21,7 +21,7 @@ def decode_json(text: str) -> Any:
 def parse_structured[T: BaseModel](text: str, model: type[T]) -> T:
     try:
         return model.model_validate(decode_json(text))
-    except (ValueError, TypeError):
+    except (ValueError, TypeError, RecursionError):
         raise ContractError(
             "A saída do provedor não atende ao contrato esperado."
         ) from None

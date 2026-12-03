@@ -27,7 +27,7 @@ Exige uma chave pessoal no ambiente. `.env.example` é apenas referência de nom
 
 ```sh
 export GOOGLE_API_KEY="sua-chave-pessoal"
-export GEMINI_MODEL="gemini-2.0-flash"
+export GEMINI_MODEL="gemini-3.6-flash"
 uv run python -m ai_agent_platform.demo
 ```
 
@@ -127,9 +127,12 @@ Nenhum corpo de erro expõe prompt, texto enviado, saída do modelo ou `GOOGLE_A
 
 ```sh
 uv run pytest -q
-uv run ruff format --check src tests
-uv run ruff check src tests
+uv run ruff format --check src tests scripts
+uv run ruff check src tests scripts
 uv run mypy
+uv run python scripts/secret_scan.py
 ```
+
+O workflow `.github/workflows/ci.yml` executa exatamente esses comandos e falha se o scan de segredos encontrar um padrão proibido.
 
 Nenhum teste faz chamada real ao provedor.

@@ -66,3 +66,10 @@
 - **Funcionou:** porta `LLMProvider` desacoplada; fake offline; erros de domínio traduzidos sem vazar prompt/chave; timeout e retry com `sleep` injetável; revisão independente a cada passo.
 - **Difícil:** os dois backends HTTP do SDK (`httpx`/`httpx2`) quase classificaram um timeout real como 502; `APIError.code=None`; structured output validado após o fato; conflitos entre `plano-estudos.md` e `semana1.md`.
 - **Pendências externas:** chave e modelo Gemini gratuito; secret scanning determinístico; primeiro commit (somente se solicitado).
+
+## 2026-12-03 (PR #1 — ajustes do CodeRabbit)
+
+- Entreguei: substituição de `gemini-2.0-flash` (desligado em 2026-06-01) por `gemini-3.6-flash` no `.env.example`, README, `demo.py`, `serve.py` e teste; rotas `/chat`, `/extract` e `/classify` convertidas de `async def` para `def` para não bloquear o event loop com I/O síncrono; `RecursionError` traduzido para `ContractError` com teste de aninhamento excessivo; `scripts/secret_scan.py` com padrões determinísticos e teste; `.github/workflows/ci.yml` executando format/lint/mypy/pytest/secret scan.
+- Verifiquei: `uv run ruff format --check src tests scripts` (29 arquivos ok), `uv run ruff check src tests scripts` (sem erros), `uv run mypy` (strict, 28 arquivos, sem erros), `uv run pytest -q` (70 passed), `uv run python scripts/secret_scan.py` (passed) e demo offline inalterada (200/429/502).
+- Decisão/dúvida: o modelo antigo estava encerrado conforme a página oficial de depreciações; `gemini-3.6-flash` é o substituto recomendado e tem tier gratuito. Manter as rotas como `def` preserva o port síncrono decidido na Semana 1 e apenas delega a chamada ao threadpool do FastAPI. O scan de segredos passou a ser determinístico e automatizado via CI, atendendo aos guardrails do `AGENTS.md`; itens de autorização de chamador e modo Gemini obrigatório ficam de fora porque autenticação de usuários é vetada por `semana1.md`.
+- Próximo passo: revisão manual do usuário no PR #1.

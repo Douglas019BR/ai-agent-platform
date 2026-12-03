@@ -14,7 +14,7 @@ def build_app() -> FastAPI:
     provider: LLMProvider
     if api_key:
         provider = GeminiProvider(
-            model=os.environ.get("GEMINI_MODEL", "gemini-2.0-flash"),
+            model=os.environ.get("GEMINI_MODEL", "gemini-3.6-flash"),
             api_key=api_key,
         )
     else:
