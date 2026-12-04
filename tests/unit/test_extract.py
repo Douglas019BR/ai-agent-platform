@@ -11,10 +11,19 @@ _PAYLOAD = {
     "deadline": "2026-12-10",
     "tags": ["login"],
 }
+_FIELDS = {"nome": "string", "idade": "int", "profissao": "string"}
+_DYNAMIC = {"nome": "João", "idade": 32, "profissao": "TI"}
 
 
 def test_build_prompt_includes_text() -> None:
     assert "Falha no login" in build_extract_prompt("Falha no login")
+
+
+def test_build_prompt_with_fields_includes_names_and_types() -> None:
+    prompt = build_extract_prompt("João tem 32 anos e trabalha com TI", _FIELDS)
+    assert "nome (string)" in prompt
+    assert "idade (int)" in prompt
+    assert "profissao (string)" in prompt
 
 
 def test_parse_valid_json() -> None:
@@ -29,6 +38,29 @@ def test_parse_valid_json() -> None:
 def test_parse_fenced_json() -> None:
     ticket = parse_extraction(f"```json\n{json.dumps(_PAYLOAD)}\n```")
     assert ticket.title == "Falha no login"
+
+
+def test_parse_dynamic_fields() -> None:
+    result = parse_extraction(json.dumps(_DYNAMIC), _FIELDS)
+    assert result.model_dump() == _DYNAMIC
+
+
+def test_dynamic_fields_coerce_numeric_string() -> None:
+    output = '{"nome": "João", "idade": "32", "profissao": "TI"}'
+    assert parse_extraction(output, _FIELDS).model_dump() == _DYNAMIC
+
+
+@pytest.mark.parametrize(
+    "output",
+    [
+        json.dumps({**_DYNAMIC, "extra": "x"}),
+        json.dumps({"nome": "João", "idade": 32}),
+        json.dumps({**_DYNAMIC, "idade": "trinta"}),
+    ],
+)
+def test_dynamic_invalid_contract_is_rejected(output: str) -> None:
+    with pytest.raises(ContractError, match="contrato"):
+        parse_extraction(output, _FIELDS)
 
 
 @pytest.mark.parametrize(

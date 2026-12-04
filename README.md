@@ -57,7 +57,22 @@ Response (`200`):
 
 ### `POST /extract`
 
-Request:
+Com campos dinâmicos, o cliente informa o texto e os campos que deseja extrair:
+
+```json
+{
+  "text": "João tem 32 anos e trabalha com TI, sua mulher tem 59 e 3 filhas...",
+  "fields": { "nome": "string", "idade": "int", "profissao": "string" }
+}
+```
+
+Response (`200`):
+
+```json
+{ "nome": "João", "idade": 32, "profissao": "TI" }
+```
+
+Tipos permitidos em `fields`: `string`, `int`, `float`, `bool` e `date` (formato `AAAA-MM-DD`). Limites: de 1 a 3 campos; nomes devem ser identificadores válidos do Python (até 64 caracteres, não palavras reservadas). `fields` é opcional — sem ele, o endpoint usa o contrato fixo de ticket:
 
 ```json
 { "text": "Cliente reporta falha no login, urgente." }
@@ -67,12 +82,10 @@ Response (`200`):
 
 ```json
 {
-  "ticket": {
-    "title": "Falha no login",
-    "priority": "alta",
-    "deadline": "2026-12-10",
-    "tags": ["login"]
-  }
+  "title": "Falha no login",
+  "priority": "alta",
+  "deadline": "2026-12-10",
+  "tags": ["login"]
 }
 ```
 
@@ -94,7 +107,7 @@ Response (`200`):
 
 | Status | `type` | Causa |
 |---:|---|---|
-| 422 | (FastAPI/Pydantic) | Entrada inválida: vazia, só espaços, `labels` vazio |
+| 422 | (FastAPI/Pydantic) | Entrada inválida: vazia, só espaços, `labels` vazio, `fields` inválido (tipo, nome, quantidade) |
 | 429 | `rate_limit` | Rate limit do provedor (esgotado após retry) |
 | 502 | `authentication` | Falha de autenticação com o provedor |
 | 502 | `provider_error` | Erro não classificado do provedor (inclusive resposta vazia) |
@@ -121,6 +134,7 @@ Nenhum corpo de erro expõe prompt, texto enviado, saída do modelo ou `GOOGLE_A
 - Sem correlation ID (adiado para a Semana 7 — observabilidade distribuída).
 - Sem cancelamento cooperativo: o timeout cobre o caso síncrono; o cancelamento de tarefa assíncrona fica para a Semana 2+.
 - Structured output ainda é JSON no prompt + validação Pydantic após o fato; o `response_schema` nativo do SDK não está aplicado.
+- Extração dinâmica aceita apenas os tipos escalares listados acima, no máximo 3 campos; listas e objetos aninhados ficam de fora.
 - Provedor real **não validado**: `GOOGLE_API_KEY` não definida e o modelo gratuito da conta segue sem confirmação. Tudo foi testado offline com fakes.
 
 ## Testes

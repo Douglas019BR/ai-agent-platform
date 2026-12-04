@@ -14,6 +14,8 @@ _TICKET = {
     "deadline": "2026-12-10",
     "tags": ["login"],
 }
+_FIELDS = {"nome": "string", "idade": "int", "profissao": "string"}
+_DYNAMIC = {"nome": "João", "idade": 32, "profissao": "TI"}
 
 
 class FailingProvider(LLMProvider):
@@ -36,7 +38,14 @@ def main() -> None:
 
     with TestClient(create_app(FakeLLMProvider(json.dumps(_TICKET)))) as client:
         response = client.post("/extract", json={"text": "Falha no login"})
-        _show("POST /extract", response.status_code, response.json())
+        _show("POST /extract ticket", response.status_code, response.json())
+
+    with TestClient(create_app(FakeLLMProvider(json.dumps(_DYNAMIC)))) as client:
+        response = client.post(
+            "/extract",
+            json={"text": "João tem 32 anos e trabalha com TI", "fields": _FIELDS},
+        )
+        _show("POST /extract campos", response.status_code, response.json())
 
     with TestClient(create_app(FakeLLMProvider('{"label": "bug"}'))) as client:
         response = client.post(

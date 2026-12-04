@@ -9,7 +9,8 @@ def test_demo_offline_prints_all_cases(capsys: pytest.CaptureFixture[str]) -> No
     for marker in [
         "DEMO OFFLINE",
         "POST /chat",
-        "POST /extract",
+        "POST /extract ticket",
+        "POST /extract campos",
         "POST /classify",
         "Erro 429",
         "Erro 502",

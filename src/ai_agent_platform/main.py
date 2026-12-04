@@ -2,6 +2,7 @@ from typing import Annotated, cast
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 
 from ai_agent_platform.classify import build_classify_prompt, parse_classification
 from ai_agent_platform.errors import (
@@ -17,7 +18,7 @@ from ai_agent_platform.providers.protocols import LLMProvider
 from ai_agent_platform.schemas.chat import ChatRequest, ChatResponse
 from ai_agent_platform.schemas.classify import ClassifyRequest, ClassifyResponse
 from ai_agent_platform.schemas.errors import ErrorBody, ErrorResponse
-from ai_agent_platform.schemas.extract import ExtractRequest, ExtractResponse
+from ai_agent_platform.schemas.extract import ExtractRequest
 
 
 def get_provider(request: Request) -> LLMProvider:
@@ -62,13 +63,18 @@ def create_app(provider: LLMProvider) -> FastAPI:
     ) -> ChatResponse:
         return ChatResponse(response=llm.generate(payload.message))
 
-    @app.post("/extract")
+    @app.post("/extract", response_model=None)
     def extract(
         payload: ExtractRequest,
         llm: Annotated[LLMProvider, Depends(get_provider)],
-    ) -> ExtractResponse:
-        prompt = build_extract_prompt(payload.text)
-        return ExtractResponse(ticket=parse_extraction(llm.generate(prompt)))
+    ) -> BaseModel:
+        fields = (
+            {str(name): str(field_type) for name, field_type in payload.fields.items()}
+            if payload.fields is not None
+            else None
+        )
+        prompt = build_extract_prompt(payload.text, fields)
+        return parse_extraction(llm.generate(prompt), fields)
 
     @app.post("/classify")
     def classify(
