@@ -63,6 +63,16 @@ def test_extract_oversized_text_returns_422() -> None:
     assert response.status_code == 422
 
 
+def test_extract_validation_error_does_not_echo_submitted_text() -> None:
+    marker = "SEGREDO_VALIDATION"
+    app = create_app(FakeLLMProvider(_VALID_JSON))
+    with TestClient(app) as client:
+        response = client.post("/extract", json={"text": "x" * 4000 + marker})
+    assert response.status_code == 422
+    assert marker not in response.text
+    assert "input" not in response.text
+
+
 @pytest.mark.parametrize(
     "fields",
     [

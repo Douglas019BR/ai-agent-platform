@@ -48,6 +48,14 @@ def test_oversized_message_returns_422(client: TestClient) -> None:
     assert response.status_code == 422
 
 
+def test_validation_error_does_not_echo_submitted_text(client: TestClient) -> None:
+    marker = "SEGREDO_VALIDATION"
+    response = client.post("/chat", json={"message": "x" * 4000 + marker})
+    assert response.status_code == 422
+    assert marker not in response.text
+    assert "input" not in response.text
+
+
 @pytest.mark.parametrize(
     ("error", "status_code", "error_type"),
     [

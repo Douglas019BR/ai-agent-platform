@@ -1,6 +1,7 @@
 from typing import Annotated, cast
 
 from fastapi import Depends, FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
@@ -55,6 +56,16 @@ def create_app(provider: LLMProvider) -> FastAPI:
     ) -> JSONResponse:
         body = ErrorResponse(error=ErrorBody(type="contract_error", message=str(exc)))
         return JSONResponse(status_code=502, content=body.model_dump())
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error_handler(
+        request: Request, exc: RequestValidationError
+    ) -> JSONResponse:
+        detail: list[dict[str, object]] = [
+            {"loc": error["loc"], "msg": error["msg"], "type": error["type"]}
+            for error in exc.errors()
+        ]
+        return JSONResponse(status_code=422, content={"detail": detail})
 
     @app.post("/chat")
     def chat(

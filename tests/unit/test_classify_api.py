@@ -45,6 +45,18 @@ def test_invalid_request_returns_422(payload: dict[str, object]) -> None:
     assert response.status_code == 422
 
 
+def test_classify_validation_error_does_not_echo_labels() -> None:
+    marker = "SEGREDO_LABEL"
+    app = create_app(FakeLLMProvider())
+    with TestClient(app) as client:
+        response = client.post(
+            "/classify", json={"text": "oi", "labels": ["x" * 63 + marker]}
+        )
+    assert response.status_code == 422
+    assert marker not in response.text
+    assert "input" not in response.text
+
+
 def test_label_outside_list_is_controlled() -> None:
     output = '{"label": "fora-da-lista"}'
     app = create_app(FakeLLMProvider(output))
