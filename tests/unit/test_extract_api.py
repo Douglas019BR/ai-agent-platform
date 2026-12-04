@@ -73,6 +73,17 @@ def test_extract_validation_error_does_not_echo_submitted_text() -> None:
     assert "input" not in response.text
 
 
+def test_extract_validation_error_does_not_echo_field_keys() -> None:
+    marker = "SEGREDO_KEY"
+    app = create_app(FakeLLMProvider(_VALID_JSON))
+    with TestClient(app) as client:
+        response = client.post(
+            "/extract", json={"text": "oi", "fields": {marker: "uuid"}}
+        )
+    assert response.status_code == 422
+    assert marker not in response.text
+
+
 @pytest.mark.parametrize(
     "fields",
     [

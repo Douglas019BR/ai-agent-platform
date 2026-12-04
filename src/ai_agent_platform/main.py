@@ -62,7 +62,11 @@ def create_app(provider: LLMProvider) -> FastAPI:
         request: Request, exc: RequestValidationError
     ) -> JSONResponse:
         detail: list[dict[str, object]] = [
-            {"loc": error["loc"], "msg": error["msg"], "type": error["type"]}
+            {
+                "loc": [str(error["loc"][0])] if error["loc"] else [],
+                "msg": error["msg"],
+                "type": error["type"],
+            }
             for error in exc.errors()
         ]
         return JSONResponse(status_code=422, content={"detail": detail})

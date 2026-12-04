@@ -121,7 +121,7 @@ Corpo de erro (provider/contrato):
 { "error": { "type": "rate_limit", "message": "Limite de requisições do provedor excedido." } }
 ```
 
-Nenhum corpo de erro expõe prompt, texto enviado, saída do modelo ou `GOOGLE_API_KEY`. Isso vale também para erros 422 de validação: o handler remove o campo `input` que o FastAPI incluiria por padrão.
+Nenhum corpo de erro expõe prompt, texto enviado, saída do modelo ou `GOOGLE_API_KEY`. Isso vale também para erros 422 de validação: o handler remove o campo `input` que o FastAPI incluiria por padrão e limita `loc` ao nome do campo do schema, sem devolver chaves enviadas pelo cliente.
 
 ## Retry e timeout
 
