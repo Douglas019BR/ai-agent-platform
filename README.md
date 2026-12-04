@@ -72,7 +72,7 @@ Response (`200`):
 { "nome": "João", "idade": 32, "profissao": "TI" }
 ```
 
-Tipos permitidos em `fields`: `string`, `int`, `float`, `bool` e `date` (formato `AAAA-MM-DD`). Limites: de 1 a 3 campos; nomes devem ser identificadores válidos do Python (até 64 caracteres, não palavras reservadas). `fields` é opcional — sem ele, o endpoint usa o contrato fixo de ticket:
+Tipos permitidos em `fields`: `string`, `int`, `float`, `bool` e `date` (formato `AAAA-MM-DD`). Limites: de 1 a 3 campos; nomes devem ser identificadores públicos válidos do Python (até 64 caracteres, não palavras reservadas, não iniciando com `_` nem com `model_`). `fields` é opcional — sem ele, o endpoint usa o contrato fixo de ticket:
 
 ```json
 { "text": "Cliente reporta falha no login, urgente." }

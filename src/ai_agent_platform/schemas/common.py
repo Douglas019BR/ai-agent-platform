@@ -15,7 +15,7 @@ def _is_field_name(value: str) -> str:
         not value.isidentifier()
         or keyword.iskeyword(value)
         or value.startswith("model_")
-        or value.startswith("__")
+        or value.startswith("_")
     ):
         raise ValueError("nome de campo inválido")
     return value

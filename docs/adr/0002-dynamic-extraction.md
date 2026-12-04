@@ -10,7 +10,7 @@ O `POST /extract` da Semana 1 usa um contrato fixo de ticket (`title`, `priority
 
 ## Decisão
 
-A request passa a aceitar `fields: dict[str, str]`, mapeando nome do campo → tipo declarado (`string`, `int`, `float`, `bool`, `date`). Limites: de 1 a 3 campos e nomes que sejam identificadores válidos do Python (até 64 caracteres, não palavras reservadas). Tipos e nomes fora desses limites geram 422.
+A request passa a aceitar `fields: dict[str, str]`, mapeando nome do campo → tipo declarado (`string`, `int`, `float`, `bool`, `date`). Limites: de 1 a 3 campos e nomes que sejam identificadores públicos válidos do Python (até 64 caracteres, não palavras reservadas, não iniciando com `_` nem com `model_`). Nomes com `_` são tratados pelo Pydantic como atributos privados e por isso são rejeitados na entrada. Tipos e nomes fora desses limites geram 422.
 
 A resposta é sempre plana: com `fields`, um objeto com exatamente as chaves pedidas; sem `fields`, o ticket antigo sem o envelope `ticket`. A coercão é lax (`"32"` → `32`) para bater com o exemplo do usuário.
 

@@ -66,6 +66,7 @@ def test_extract_empty_text_returns_422(text: str) -> None:
         {"model_dump": "string"},
         {"model_validate": "string"},
         {"model_config": "string"},
+        {"_nome": "string"},
         {"__privado": "string"},
         {"a": "string", "b": "string", "c": "string", "d": "string"},
         {"x" * 65: "string"},
