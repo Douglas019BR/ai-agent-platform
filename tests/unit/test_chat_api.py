@@ -43,6 +43,11 @@ def test_empty_message_returns_422(client: TestClient, message: str) -> None:
     assert response.status_code == 422
 
 
+def test_oversized_message_returns_422(client: TestClient) -> None:
+    response = client.post("/chat", json={"message": "x" * 4001})
+    assert response.status_code == 422
+
+
 @pytest.mark.parametrize(
     ("error", "status_code", "error_type"),
     [

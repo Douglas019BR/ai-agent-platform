@@ -33,6 +33,9 @@ def test_classify_valid_returns_label() -> None:
         {"text": "oi", "labels": [""]},
         {"text": "oi", "labels": [" "]},
         {"text": "oi", "labels": ["\n"]},
+        {"text": "x" * 4001, "labels": ["bug"]},
+        {"text": "oi", "labels": ["bug"] * 11},
+        {"text": "oi", "labels": ["x" * 65]},
     ],
 )
 def test_invalid_request_returns_422(payload: dict[str, object]) -> None:

@@ -1,10 +1,10 @@
 from pydantic import BaseModel
 
-from ai_agent_platform.schemas.common import NonBlankStr
+from ai_agent_platform.schemas.common import TextStr
 
 
 class ChatRequest(BaseModel):
-    message: NonBlankStr
+    message: TextStr
 
 
 class ChatResponse(BaseModel):

@@ -107,7 +107,7 @@ Response (`200`):
 
 | Status | `type` | Causa |
 |---:|---|---|
-| 422 | (FastAPI/Pydantic) | Entrada inválida: vazia, só espaços, `labels` vazio, `fields` inválido (tipo, nome, quantidade) |
+| 422 | (FastAPI/Pydantic) | Entrada inválida: vazia, só espaços, texto acima de 4000 caracteres, `labels` vazio/acima de 10/com mais de 64 caracteres, `fields` inválido (tipo, nome, quantidade) |
 | 429 | `rate_limit` | Rate limit do provedor (esgotado após retry) |
 | 502 | `authentication` | Falha de autenticação com o provedor |
 | 502 | `provider_error` | Erro não classificado do provedor (inclusive resposta vazia) |

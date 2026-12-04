@@ -22,6 +22,12 @@ def _is_field_name(value: str) -> str:
 
 
 NonBlankStr = Annotated[str, Field(min_length=1), AfterValidator(_not_blank)]
+TextStr = Annotated[
+    str, Field(min_length=1, max_length=4000), AfterValidator(_not_blank)
+]
+LabelStr = Annotated[
+    str, Field(min_length=1, max_length=64), AfterValidator(_not_blank)
+]
 IdentifierStr = Annotated[
     str, Field(min_length=1, max_length=64), AfterValidator(_is_field_name)
 ]

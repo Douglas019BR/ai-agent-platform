@@ -1,11 +1,11 @@
 from pydantic import BaseModel, Field
 
-from ai_agent_platform.schemas.common import NonBlankStr
+from ai_agent_platform.schemas.common import LabelStr, TextStr
 
 
 class ClassifyRequest(BaseModel):
-    text: NonBlankStr
-    labels: list[NonBlankStr] = Field(min_length=1)
+    text: TextStr
+    labels: list[LabelStr] = Field(min_length=1, max_length=10)
 
 
 class ClassifyResponse(BaseModel):

@@ -56,6 +56,13 @@ def test_extract_empty_text_returns_422(text: str) -> None:
     assert response.status_code == 422
 
 
+def test_extract_oversized_text_returns_422() -> None:
+    app = create_app(FakeLLMProvider(_VALID_JSON))
+    with TestClient(app) as client:
+        response = client.post("/extract", json={"text": "x" * 4001})
+    assert response.status_code == 422
+
+
 @pytest.mark.parametrize(
     "fields",
     [
