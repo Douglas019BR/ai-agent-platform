@@ -54,6 +54,7 @@ def test_validation_error_does_not_echo_submitted_text(client: TestClient) -> No
     assert response.status_code == 422
     assert marker not in response.text
     assert "input" not in response.text
+    assert response.json()["detail"][0]["loc"] == ["message"]
 
 
 @pytest.mark.parametrize(

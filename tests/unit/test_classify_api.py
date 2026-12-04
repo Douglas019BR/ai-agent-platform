@@ -55,6 +55,7 @@ def test_classify_validation_error_does_not_echo_labels() -> None:
     assert response.status_code == 422
     assert marker not in response.text
     assert "input" not in response.text
+    assert response.json()["detail"][0]["loc"] == ["labels"]
 
 
 def test_label_outside_list_is_controlled() -> None:

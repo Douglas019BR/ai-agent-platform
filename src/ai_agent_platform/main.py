@@ -21,6 +21,20 @@ from ai_agent_platform.schemas.classify import ClassifyRequest, ClassifyResponse
 from ai_agent_platform.schemas.errors import ErrorBody, ErrorResponse
 from ai_agent_platform.schemas.extract import ExtractRequest
 
+_SCHEMA_FIELDS = frozenset({"message", "text", "labels", "fields"})
+_REQUEST_SOURCES = frozenset({"body", "query", "path", "header", "cookie"})
+
+
+def _safe_loc(location: object) -> list[str]:
+    if not isinstance(location, (tuple, list)):
+        return []
+    parts = [part for part in location if isinstance(part, str)]
+    if parts and parts[0] in _REQUEST_SOURCES:
+        parts = parts[1:]
+    if parts and parts[0] in _SCHEMA_FIELDS:
+        return [parts[0]]
+    return []
+
 
 def get_provider(request: Request) -> LLMProvider:
     return cast(LLMProvider, request.app.state.provider)
@@ -63,7 +77,7 @@ def create_app(provider: LLMProvider) -> FastAPI:
     ) -> JSONResponse:
         detail: list[dict[str, object]] = [
             {
-                "loc": [str(error["loc"][0])] if error["loc"] else [],
+                "loc": _safe_loc(error["loc"]),
                 "msg": error["msg"],
                 "type": error["type"],
             }

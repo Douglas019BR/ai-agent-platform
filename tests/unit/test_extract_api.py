@@ -71,6 +71,7 @@ def test_extract_validation_error_does_not_echo_submitted_text() -> None:
     assert response.status_code == 422
     assert marker not in response.text
     assert "input" not in response.text
+    assert response.json()["detail"][0]["loc"] == ["text"]
 
 
 def test_extract_validation_error_does_not_echo_field_keys() -> None:
@@ -82,6 +83,7 @@ def test_extract_validation_error_does_not_echo_field_keys() -> None:
         )
     assert response.status_code == 422
     assert marker not in response.text
+    assert response.json()["detail"][0]["loc"] == ["fields"]
 
 
 @pytest.mark.parametrize(
