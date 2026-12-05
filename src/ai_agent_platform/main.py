@@ -97,11 +97,9 @@ def create_app(provider: LLMProvider) -> FastAPI:
         payload: ExtractRequest,
         llm: Annotated[LLMProvider, Depends(get_provider)],
     ) -> BaseModel:
-        fields = (
-            {str(name): str(field_type) for name, field_type in payload.fields.items()}
-            if payload.fields is not None
-            else None
-        )
+        fields = {
+            str(name): str(field_type) for name, field_type in payload.fields.items()
+        }
         prompt = build_extract_prompt(payload.text, fields)
         return parse_extraction(llm.generate(prompt), fields)
 

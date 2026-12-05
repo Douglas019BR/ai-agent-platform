@@ -57,7 +57,7 @@ Response (`200`):
 
 ### `POST /extract`
 
-Com campos dinâmicos, o cliente informa o texto e os campos que deseja extrair:
+O cliente informa o texto e os campos que deseja extrair (`fields` é obrigatório):
 
 ```json
 {
@@ -72,22 +72,7 @@ Response (`200`):
 { "nome": "João", "idade": 32, "profissao": "TI" }
 ```
 
-Tipos permitidos em `fields`: `string`, `int`, `float`, `bool` e `date` (formato `AAAA-MM-DD`). Limites: de 1 a 3 campos; nomes devem ser identificadores públicos válidos do Python (até 64 caracteres, não palavras reservadas, não iniciando com `_` nem com `model_`). `fields` é opcional — sem ele, o endpoint usa o contrato fixo de ticket:
-
-```json
-{ "text": "Cliente reporta falha no login, urgente." }
-```
-
-Response (`200`):
-
-```json
-{
-  "title": "Falha no login",
-  "priority": "alta",
-  "deadline": "2026-12-10",
-  "tags": ["login"]
-}
-```
+Tipos permitidos em `fields`: `string`, `int`, `float`, `bool` e `date` (somente `AAAA-MM-DD`; números Unix são rejeitados). Limites: de 1 a 3 campos; nomes devem ser identificadores públicos válidos do Python (até 64 caracteres, não palavras reservadas, não iniciando com `_` nem com `model_`).
 
 ### `POST /classify`
 

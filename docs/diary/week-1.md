@@ -85,3 +85,10 @@
 - Quarta rodada do CodeRabbit: o 422 padrão do FastAPI ecoava o valor enviado no campo `input`, contrariando o README. Adicionado handler de `RequestValidationError` que devolve apenas `loc`/`msg`/`type`, com testes de não-vazamento nos três endpoints e atualização do README.
 - Quinta rodada: o `loc` ainda podia conter a chave enviada pelo cliente em `fields`. O handler mantém só o primeiro componente; teste com chave sentinela adicionado. Sexta rodada: esse primeiro componente era a fonte da request (`body`), então `_safe_loc` agora ignora a fonte e devolve apenas um nome permitido em `_SCHEMA_FIELDS`, com fallback vazio; asserções de `loc` adicionadas nos três endpoints. Observações menores do revisor sem ação agora (byte ceiling antes do parse, spell check, lockfile, reload sempre ativo, prazo fim-a-fim) ficam registradas como fora do escopo desta rodada.
 - Próximo passo: rechecagem do `deepseek-flash` e commit na branch do PR #1.
+
+## 2026-12-03 (revogação do contrato fixo de extract)
+
+- Entreguei: remoção completa de `ExtractedTicket` e do modo sem `fields`; `fields` agora é obrigatório (1-3 campos), `build_extract_prompt`/`parse_extraction` perderam os ramos opcionais, `_TYPE_MAP["date"]` usa `IsoDate` com validação de formato `AAAA-MM-DD` antes da conversão do Pydantic. README, ADR-0002, demo offline e testes foram atualizados — não resta código de ticket/prioridade.
+- Verifiquei: `uv run ruff format --check src tests scripts`, `uv run ruff check src tests scripts`, `uv run mypy` strict, `uv run pytest -q` (92 passed), `uv run python scripts/secret_scan.py` e demo offline com `/extract` único (200/429/502) — todos verdes.
+- Decisão/dúvida: o usuário revogou explicitamente o contrato sintético de ticket criado no planejamento do Dia 2 ("não quero manter isso em lugar nenhum"). As entradas antigas deste diário permanecem como registro histórico, mas essa decisão está revogada; o ADR-0002 foi reescrito. A data num `date` dinâmico também passou a ser validada antes da conversão, corrigindo o achado do CodeRabbit (`0` virava `1970-01-01`).
+- Próximo passo: revisão do `deepseek-flash` e commit na branch do PR #1.
