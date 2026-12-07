@@ -122,6 +122,32 @@ def test_non_iso_date_is_controlled() -> None:
     assert response.json()["error"]["type"] == "contract_error"
 
 
+def test_non_finite_float_is_controlled() -> None:
+    app = create_app(FakeLLMProvider('{"media": Infinity}'))
+    with TestClient(app) as client:
+        response = client.post(
+            "/extract", json={"text": "oi", "fields": {"media": "float"}}
+        )
+    assert response.status_code == 502
+    assert response.json() == {
+        "error": {
+            "type": "contract_error",
+            "message": "A saída do provedor não atende ao contrato esperado.",
+        }
+    }
+    assert "GOOGLE_API_KEY" not in response.text
+
+
+def test_finite_float_returns_200() -> None:
+    app = create_app(FakeLLMProvider('{"media": 2.5}'))
+    with TestClient(app) as client:
+        response = client.post(
+            "/extract", json={"text": "oi", "fields": {"media": "float"}}
+        )
+    assert response.status_code == 200
+    assert response.json() == {"media": 2.5}
+
+
 def test_provider_failure_is_controlled() -> None:
     app = create_app(FakeLLMProvider())
     app.dependency_overrides[get_provider] = lambda: FailingProvider()

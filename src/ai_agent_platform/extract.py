@@ -3,13 +3,13 @@ from typing import Any, cast
 
 from pydantic import BaseModel, ConfigDict, create_model
 
-from ai_agent_platform.schemas.common import IsoDate
+from ai_agent_platform.schemas.common import FiniteFloat, IsoDate
 from ai_agent_platform.structured import parse_structured
 
 _TYPE_MAP: dict[str, Any] = {
     "string": str,
     "int": int,
-    "float": float,
+    "float": FiniteFloat,
     "bool": bool,
     "date": IsoDate,
 }
