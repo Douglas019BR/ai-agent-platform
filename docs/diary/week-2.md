@@ -4,3 +4,10 @@
 - Verifiquei: `uv run ruff format --check src tests scripts`, `uv run ruff check src tests scripts`, `uv run mypy` strict, `uv run pytest -q` (101 passed) e `uv run python scripts/secret_scan.py` — todos verdes.
 - Decisão/dúvida: correção do finding trivial deixado pelo CodeRabbit no PR #1. Como `ValidationError` herda de `ValueError`, a rejeição do `AfterValidator` cai no `ContractError` → 502 sem ecoar saída bruta. `json.loads` aceita os tokens e o Pydantic lax coage strings, por isso o validador roda depois da conversão.
 - Próximo passo: modelo `Prompt`, `PromptRepository`, `InMemoryPromptRepository` e contract test.
+
+## 2026-12-07 (Semana 2, Passo 1 — PromptRepository)
+
+- Entreguei: `domain/models/prompt.py` (`id: UUID`, `name`, `content`, `deleted_at: datetime | None`), `domain/errors.py` (`PromptNotFoundError`), `domain/protocols.py` (`PromptRepository` com `save -> None`, `get`, `list`, `delete`), `repositories/memory_prompt_repository.py` com soft delete e clock injetável, e `tests/contract/test_prompt_repository_contract.py` com 7 comportamentos parametrizados por factory. `tests/unit/test_prompt.py` cobre a validação mínima do modelo.
+- Verifiquei: `uv run ruff format --check src tests scripts`, `uv run ruff check src tests scripts`, `uv run mypy` strict, `uv run pytest -q` (110 passed) e `uv run python scripts/secret_scan.py` — todos verdes.
+- Decisão/dúvida: decisões do usuário — `UUID` (com conversão futura para document id do Firestore), CRUD com `delete`, `save -> None`, `PromptNotFoundError`, erro em `domain/errors.py`. Soft delete por decisão do usuário: `deleted_at` preenchido por clock injetável; `get` devolve apagados, `list` exclui; `delete` em id ausente levanta `PromptNotFoundError`. `LLMProvider` permanece em `providers/protocols.py`; `PromptService`, `settings.py` e Firestore ficam para passos seguintes. Registrado como extensão além do plano da Semana 2.
+- Próximo passo: revisão do `deepseek-flash`, push da branch e abertura do PR com revisão do CodeRabbit.
