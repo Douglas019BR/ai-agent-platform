@@ -13,10 +13,10 @@ from ai_agent_platform.errors import (
 )
 from ai_agent_platform.main import create_app, get_provider
 from ai_agent_platform.providers.fake_llm_provider import FakeLLMProvider
-from ai_agent_platform.providers.protocols import LLMProvider
+from ai_agent_platform.providers.protocols import TextGenerationProvider
 
 
-class FailingProvider(LLMProvider):
+class FailingProvider(TextGenerationProvider):
     def __init__(self, error: ProviderError) -> None:
         self._error = error
 

@@ -88,11 +88,22 @@ Response (`200`):
 { "label": "bug" }
 ```
 
+### `/prompts` (somente em memória)
+
+- `POST /prompts` → `201` com `{ "id", "name", "content", "deleted_at" }`.
+- `GET /prompts` → `200` com a lista de prompts ativos.
+- `GET /prompts/{id}` → `200`; um prompt apagado continua visível com `deleted_at` preenchido.
+- `DELETE /prompts/{id}` → `204` (soft delete; some da lista).
+
+O repositório é em memória: os dados são perdidos ao reiniciar o processo. Firestore entra apenas na Semana 3.
+
 ## Tabela de erros
 
 | Status | `type` | Causa |
 |---:|---|---|
-| 422 | (FastAPI/Pydantic) | Entrada inválida: vazia, só espaços, texto acima de 4000 caracteres, `labels` vazio/acima de 10/com mais de 64 caracteres, `fields` inválido (tipo, nome, quantidade) |
+| 404 | `prompt_not_found` | Prompt inexistente |
+| 409 | `duplicate_prompt_name` | Já existe um prompt ativo com esse nome |
+| 422 | (FastAPI/Pydantic) | Entrada inválida: vazia, só espaços, texto acima de 4000 caracteres, `labels` vazio/acima de 10/com mais de 64 caracteres, `fields` inválido (tipo, nome, quantidade), UUID de prompt inválido |
 | 429 | `rate_limit` | Rate limit do provedor (esgotado após retry) |
 | 502 | `authentication` | Falha de autenticação com o provedor |
 | 502 | `provider_error` | Erro não classificado do provedor (inclusive resposta vazia) |
@@ -110,15 +121,19 @@ Nenhum corpo de erro expõe prompt, texto enviado, saída do modelo ou `GOOGLE_A
 
 ## Retry e timeout
 
-- Timeout síncrono de **30s**, configurável via `HttpOptions` no `GeminiProvider`, cobrindo os backends `httpx` e `httpx2`.
-- Retry **somente** para falhas transitórias (429/5xx): até 3 tentativas, backoff exponencial (1s, 2s), com `sleep` injetável nos testes.
-- Timeout e falhas de autenticação **não** entram no retry.
+- Timeout síncrono de **30s**, configurável via `HttpOptions` no `GeminiProvider`.
+- O `google-genai` 3.7.0 pode usar `httpx` ou `httpx2` como backend HTTP (são hierarquias de exceção distintas); por isso os dois timeouts são capturados.
+- Retry **somente** para falhas transitórias (429/5xx): 1 a 10 tentativas (padrão 3), `backoff_seconds` entre 0 e 60 (padrão 1), com `sleep` e `jitter` injetáveis. O padrão de jitter é identidade para manter os testes determinísticos; em produção, injete full jitter no composition root.
+- Timeout e falhas de autenticação **não** entram no retry: uma chamada que expirou pode ter sido processada no servidor, e repetir duplicaria custo/latência.
+- Configuração inválida (`max_attempts < 1`, `backoff_seconds` negativo/não finito, `timeout_ms < 1`, ou acima dos tetos) levanta `ProviderConfigurationError` no startup, antes do app FastAPI existir.
+- Pior caso estimado de latência: `tentativas × timeout + Σ backoff` = `3 × 30s + 1s + 2s ≈ 93s`. Não há deadline total ainda — limite externo deve ser aplicado pelo ingress/seu cliente.
+- O `Client` do SDK vive enquanto o app vive (construído no `build_app()`); não é fechado por requisição.
 
 ## Limitações conhecidas
 
 - Sem correlation ID (adiado para a Semana 7 — observabilidade distribuída).
 - Sem cancelamento cooperativo: o timeout cobre o caso síncrono; o cancelamento de tarefa assíncrona fica para a Semana 2+.
-- Structured output ainda é JSON no prompt + validação Pydantic após o fato; o `response_schema` nativo do SDK não está aplicado.
+- Structured output usa `generate_structured` com `response_schema` nativo no `GeminiProvider`, mas o caminho real foi validado apenas com cliente fake (a chave pessoal ainda não foi usada). `/chat` continua textual. `parse_structured` segue como validação final e fallback.
 - Extração dinâmica aceita apenas os tipos escalares listados acima, no máximo 3 campos; listas e objetos aninhados ficam de fora.
 - Provedor real **não validado**: `GOOGLE_API_KEY` não definida e o modelo gratuito da conta segue sem confirmação. Tudo foi testado offline com fakes.
 

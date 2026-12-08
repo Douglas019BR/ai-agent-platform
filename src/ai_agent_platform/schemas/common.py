@@ -1,4 +1,5 @@
 import keyword
+import math
 import re
 from datetime import date
 from typing import Annotated
@@ -45,3 +46,12 @@ IdentifierStr = Annotated[
     str, Field(min_length=1, max_length=64), AfterValidator(_is_field_name)
 ]
 IsoDate = Annotated[date, BeforeValidator(_iso_date)]
+
+
+def _finite(value: float) -> float:
+    if not math.isfinite(value):
+        raise ValueError("número deve ser finito")
+    return value
+
+
+FiniteFloat = Annotated[float, AfterValidator(_finite)]
