@@ -18,3 +18,10 @@
 - Verifiquei: `uv run ruff format --check src tests scripts`, `uv run ruff check src tests scripts`, `uv run mypy` strict, `uv run pytest -q` (118 passed) e `uv run python scripts/secret_scan.py` — todos verdes.
 - Decisão/dúvida: `null` aceito em todos os tipos por decisão do usuário; coerção lax mantida (decisão de `strict=True` fica separada); resposta plana mantida; services entram em frente separada. Trabalho aplicado na mesma branch `week-2-architecture`/PR #2, conforme decisão do usuário. A fusão dos documentos de estudo foi commitada em `main` antes desta mudança.
 - Próximo passo: revisão do `deepseek-flash` e push para o PR #2; depois Service Layer.
+
+## 2026-12-07 (Semana 2, Passo 3 — Service Layer)
+
+- Entreguei: `services/` com `ChatService`, `ClassificationService` e `ExtractionService` orquestrando as funções puras existentes; `main.py` passou a resolver cada service via `Depends(get_*_service)`, encadeado em `get_provider`, mantendo `dependency_overrides` como ponto de injeção. Novos testes unitários dos três services com fakes e `RecordingProvider`.
+- Verifiquei: `uv run ruff format --check src tests scripts`, `uv run ruff check src tests scripts`, `uv run mypy` strict, `uv run pytest -q` (130 passed), `uv run python scripts/secret_scan.py` e `uv run python -m ai_agent_platform.demo_offline` — todos verdes, com os mesmos 200/429/502.
+- Decisão/dúvida: `ChatService` criado como pass-through **por design**, para uniformidade entre rotas; normalização de labels com `casefold` fica para passo próprio (mantém decisão case-sensitive da Semana 1); `generate_structured` também fica para passo próprio, com implementação nativa no Gemini. `LLMProvider` inalterado neste passo. O commit de documentos de `main` foi mesclado nesta branch.
+- Próximo passo: revisão do `deepseek-flash`, commit no PR #2 e, depois, introduzir a porta estruturada com `response_schema` nativo.

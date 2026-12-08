@@ -5,7 +5,6 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from ai_agent_platform.classify import build_classify_prompt, parse_classification
 from ai_agent_platform.errors import (
     ContractError,
     ProviderAuthenticationError,
@@ -14,12 +13,14 @@ from ai_agent_platform.errors import (
     ProviderTimeoutError,
     ProviderUnavailableError,
 )
-from ai_agent_platform.extract import build_extract_prompt, parse_extraction
 from ai_agent_platform.providers.protocols import LLMProvider
 from ai_agent_platform.schemas.chat import ChatRequest, ChatResponse
 from ai_agent_platform.schemas.classify import ClassifyRequest, ClassifyResponse
 from ai_agent_platform.schemas.errors import ErrorBody, ErrorResponse
 from ai_agent_platform.schemas.extract import ExtractRequest
+from ai_agent_platform.services.chat_service import ChatService
+from ai_agent_platform.services.classification_service import ClassificationService
+from ai_agent_platform.services.extraction_service import ExtractionService
 
 _SCHEMA_FIELDS = frozenset({"message", "text", "labels", "fields"})
 _REQUEST_SOURCES = frozenset({"body", "query", "path", "header", "cookie"})
@@ -38,6 +39,24 @@ def _safe_loc(location: object) -> list[str]:
 
 def get_provider(request: Request) -> LLMProvider:
     return cast(LLMProvider, request.app.state.provider)
+
+
+def get_chat_service(
+    llm: Annotated[LLMProvider, Depends(get_provider)],
+) -> ChatService:
+    return ChatService(llm)
+
+
+def get_classification_service(
+    llm: Annotated[LLMProvider, Depends(get_provider)],
+) -> ClassificationService:
+    return ClassificationService(llm)
+
+
+def get_extraction_service(
+    llm: Annotated[LLMProvider, Depends(get_provider)],
+) -> ExtractionService:
+    return ExtractionService(llm)
 
 
 def _error_type(exc: ProviderError) -> tuple[int, str]:
@@ -88,28 +107,25 @@ def create_app(provider: LLMProvider) -> FastAPI:
     @app.post("/chat")
     def chat(
         payload: ChatRequest,
-        llm: Annotated[LLMProvider, Depends(get_provider)],
+        service: Annotated[ChatService, Depends(get_chat_service)],
     ) -> ChatResponse:
-        return ChatResponse(response=llm.generate(payload.message))
+        return ChatResponse(response=service.reply(payload.message))
 
     @app.post("/extract", response_model=None)
     def extract(
         payload: ExtractRequest,
-        llm: Annotated[LLMProvider, Depends(get_provider)],
+        service: Annotated[ExtractionService, Depends(get_extraction_service)],
     ) -> BaseModel:
         fields = {
             str(name): str(field_type) for name, field_type in payload.fields.items()
         }
-        prompt = build_extract_prompt(payload.text, fields)
-        return parse_extraction(llm.generate(prompt), fields)
+        return service.extract(payload.text, fields)
 
     @app.post("/classify")
     def classify(
         payload: ClassifyRequest,
-        llm: Annotated[LLMProvider, Depends(get_provider)],
+        service: Annotated[ClassificationService, Depends(get_classification_service)],
     ) -> ClassifyResponse:
-        prompt = build_classify_prompt(payload.text, payload.labels)
-        label = parse_classification(llm.generate(prompt), payload.labels)
-        return ClassifyResponse(label=label)
+        return ClassifyResponse(label=service.classify(payload.text, payload.labels))
 
     return app
