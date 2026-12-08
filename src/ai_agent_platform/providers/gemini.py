@@ -1,3 +1,4 @@
+import math
 import os
 import time
 from collections.abc import Callable
@@ -11,6 +12,7 @@ from pydantic import BaseModel
 
 from ai_agent_platform.errors import (
     ProviderAuthenticationError,
+    ProviderConfigurationError,
     ProviderError,
     ProviderRateLimitError,
     ProviderTimeoutError,
@@ -21,6 +23,13 @@ from ai_agent_platform.structured import parse_structured
 
 _TRANSIENT_ERRORS = (ProviderRateLimitError, ProviderUnavailableError)
 DEFAULT_TIMEOUT_MS = 30_000
+MAX_ATTEMPTS_LIMIT = 10
+MAX_BACKOFF_SECONDS = 60.0
+MAX_TIMEOUT_MS = 300_000
+
+
+def _identity(delay: float) -> float:
+    return delay
 
 
 class _Models(Protocol):
@@ -58,7 +67,7 @@ def _build_client(api_key: str | None, timeout_ms: int) -> Client:
             return Client(api_key=api_key, http_options=http_options)
         return Client(http_options=http_options)
     except Exception as exc:
-        raise ProviderAuthenticationError(
+        raise ProviderConfigurationError(
             "Não foi possível configurar o cliente do provedor de LLM."
         ) from exc
 
@@ -73,7 +82,21 @@ class GeminiProvider(LLMProvider):
         backoff_seconds: float = 1.0,
         sleep: Callable[[float], None] = time.sleep,
         timeout_ms: int = DEFAULT_TIMEOUT_MS,
+        jitter: Callable[[float], float] = _identity,
     ) -> None:
+        if not 1 <= max_attempts <= MAX_ATTEMPTS_LIMIT:
+            raise ProviderConfigurationError(
+                "max_attempts fora do intervalo permitido."
+            )
+        if (
+            not math.isfinite(backoff_seconds)
+            or not 0 <= backoff_seconds <= MAX_BACKOFF_SECONDS
+        ):
+            raise ProviderConfigurationError(
+                "backoff_seconds fora do intervalo permitido."
+            )
+        if not 1 <= timeout_ms <= MAX_TIMEOUT_MS:
+            raise ProviderConfigurationError("timeout_ms fora do intervalo permitido.")
         self._model = model
         resolved_key = (
             api_key if api_key is not None else os.environ.get("GOOGLE_API_KEY")
@@ -86,6 +109,7 @@ class GeminiProvider(LLMProvider):
         self._max_attempts = max_attempts
         self._backoff_seconds = backoff_seconds
         self._sleep = sleep
+        self._jitter = jitter
 
     def _request(self, prompt: str, config: types.GenerateContentConfig | None) -> Any:
         for attempt in range(self._max_attempts):
@@ -100,7 +124,8 @@ class GeminiProvider(LLMProvider):
                 if attempt + 1 < self._max_attempts and isinstance(
                     error, _TRANSIENT_ERRORS
                 ):
-                    self._sleep(self._backoff_seconds * (2**attempt))
+                    delay = self._backoff_seconds * (2**attempt)
+                    self._sleep(self._jitter(delay))
                     continue
                 raise error from exc
             except (httpx.TimeoutException, httpx2.TimeoutException) as exc:

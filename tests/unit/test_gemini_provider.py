@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from ai_agent_platform.errors import (
     ContractError,
     ProviderAuthenticationError,
+    ProviderConfigurationError,
     ProviderError,
     ProviderRateLimitError,
     ProviderTimeoutError,
@@ -290,3 +291,69 @@ def test_generate_structured_accepts_llm_protocol() -> None:
         model="m", client=FakeClient(parsed=ClassifyResponse(label="bug"))
     )
     assert provider.generate_structured("oi", ClassifyResponse).label == "bug"
+
+
+@pytest.mark.parametrize("max_attempts", [0, -1, 11])
+def test_invalid_max_attempts_is_rejected(max_attempts: int) -> None:
+    with pytest.raises(ProviderConfigurationError):
+        GeminiProvider(model="m", client=FakeClient(), max_attempts=max_attempts)
+
+
+@pytest.mark.parametrize("backoff", [-1.0, float("nan"), float("inf"), 61.0])
+def test_invalid_backoff_is_rejected(backoff: float) -> None:
+    with pytest.raises(ProviderConfigurationError):
+        GeminiProvider(model="m", client=FakeClient(), backoff_seconds=backoff)
+
+
+@pytest.mark.parametrize("timeout_ms", [0, -1, 300_001])
+def test_invalid_timeout_is_rejected(timeout_ms: int) -> None:
+    with pytest.raises(ProviderConfigurationError):
+        GeminiProvider(model="m", client=FakeClient(), timeout_ms=timeout_ms)
+
+
+def test_boundary_config_values_are_accepted() -> None:
+    provider = GeminiProvider(
+        model="m",
+        client=FakeClient(),
+        max_attempts=1,
+        backoff_seconds=0.0,
+        timeout_ms=1,
+    )
+    assert provider.generate("oi") == "resposta fake"
+
+
+def test_jitter_is_applied_to_backoff() -> None:
+    sleeps: list[float] = []
+    delays: list[float] = []
+
+    def jitter(delay: float) -> float:
+        delays.append(delay)
+        return delay / 2
+
+    error = genai_errors.APIError(503, {"message": "erro"})
+    provider = GeminiProvider(
+        model="m",
+        client=RetryClient([error, error, error]),
+        jitter=jitter,
+        sleep=sleeps.append,
+    )
+    with pytest.raises(ProviderUnavailableError):
+        provider.generate("oi")
+    assert delays == [1.0, 2.0]
+    assert sleeps == [0.5, 1.0]
+
+
+def test_configuration_error_is_not_provider_error() -> None:
+    assert not issubclass(ProviderConfigurationError, ProviderError)
+
+
+def test_client_build_failure_is_configuration_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class BrokenClient:
+        def __init__(self, **kwargs: Any) -> None:
+            raise RuntimeError("falha interna")
+
+    monkeypatch.setattr("ai_agent_platform.providers.gemini.Client", BrokenClient)
+    with pytest.raises(ProviderConfigurationError):
+        GeminiProvider(model="m", api_key="chave-ficticia")
