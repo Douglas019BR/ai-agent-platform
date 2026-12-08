@@ -1,8 +1,8 @@
-from ai_agent_platform.providers.protocols import LLMProvider
+from ai_agent_platform.providers.protocols import TextGenerationProvider
 
 
 class ChatService:
-    def __init__(self, provider: LLMProvider) -> None:
+    def __init__(self, provider: TextGenerationProvider) -> None:
         self._provider = provider
 
     def reply(self, message: str) -> str:

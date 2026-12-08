@@ -30,11 +30,11 @@ def build_extract_prompt(text: str, fields: Mapping[str, str]) -> str:
     )
 
 
-def parse_extraction(text: str, fields: Mapping[str, str]) -> BaseModel:
+def build_extraction_model(fields: Mapping[str, str]) -> type[BaseModel]:
     field_definitions: dict[str, Any] = {
         name: (_TYPE_MAP[field_type] | None, ...) for name, field_type in fields.items()
     }
-    model = cast(
+    return cast(
         type[BaseModel],
         create_model(
             "DynamicExtraction",
@@ -42,4 +42,7 @@ def parse_extraction(text: str, fields: Mapping[str, str]) -> BaseModel:
             **field_definitions,
         ),
     )
-    return parse_structured(text, model)
+
+
+def parse_extraction(text: str, fields: Mapping[str, str]) -> BaseModel:
+    return parse_structured(text, build_extraction_model(fields))

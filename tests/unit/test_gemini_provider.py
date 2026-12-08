@@ -5,8 +5,10 @@ import httpx2
 import pytest
 from google.genai import errors as genai_errors
 from google.genai import types
+from pydantic import BaseModel
 
 from ai_agent_platform.errors import (
+    ContractError,
     ProviderAuthenticationError,
     ProviderError,
     ProviderRateLimitError,
@@ -15,37 +17,59 @@ from ai_agent_platform.errors import (
 )
 from ai_agent_platform.providers.gemini import DEFAULT_TIMEOUT_MS, GeminiProvider
 from ai_agent_platform.providers.protocols import LLMProvider
+from ai_agent_platform.schemas.classify import ClassifyResponse
 
 
 class FakeModels:
     def __init__(
-        self, error: Exception | None = None, text: str | None = "resposta fake"
+        self,
+        error: Exception | None = None,
+        text: str | None = "resposta fake",
+        parsed: BaseModel | None = None,
     ) -> None:
         self._error = error
         self._text = text
+        self._parsed = parsed
+        self.configs: list[types.GenerateContentConfig | None] = []
 
-    def generate_content(self, model: str, contents: str) -> Any:
+    def generate_content(
+        self,
+        model: str,
+        contents: str,
+        config: types.GenerateContentConfig | None = None,
+    ) -> Any:
+        self.configs.append(config)
         if self._error is not None:
             raise self._error
-        return type("FakeResponse", (), {"text": self._text})()
+        return type("FakeResponse", (), {"text": self._text, "parsed": self._parsed})()
 
 
 class FakeClient:
     def __init__(
-        self, error: Exception | None = None, text: str | None = "resposta fake"
+        self,
+        error: Exception | None = None,
+        text: str | None = "resposta fake",
+        parsed: BaseModel | None = None,
     ) -> None:
-        self.models = FakeModels(error, text)
+        self.models = FakeModels(error, text, parsed)
 
 
 class RetryModels:
     def __init__(self, errors: list[Exception], text: str = "ok") -> None:
         self._errors = errors
         self._text = text
+        self.configs: list[types.GenerateContentConfig | None] = []
 
-    def generate_content(self, model: str, contents: str) -> Any:
+    def generate_content(
+        self,
+        model: str,
+        contents: str,
+        config: types.GenerateContentConfig | None = None,
+    ) -> Any:
+        self.configs.append(config)
         if self._errors:
             raise self._errors.pop(0)
-        return type("FakeResponse", (), {"text": self._text})()
+        return type("FakeResponse", (), {"text": self._text, "parsed": None})()
 
 
 class RetryClient:
@@ -230,3 +254,39 @@ def test_generic_exception_is_translated_without_echoing_detail() -> None:
     with pytest.raises(ProviderError, match="Falha de comunicação") as exc_info:
         provider.generate("oi")
     assert "detalhe_interno_sensivel" not in str(exc_info.value)
+
+
+def test_generate_structured_uses_parsed_response() -> None:
+    parsed = ClassifyResponse(label="bug")
+    client = FakeClient(parsed=parsed)
+    result = GeminiProvider(model="m", client=client).generate_structured(
+        "oi", ClassifyResponse
+    )
+    assert result == parsed
+    config = client.models.configs[0]
+    assert config is not None
+    assert config.response_mime_type == "application/json"
+    assert config.response_schema is ClassifyResponse
+
+
+def test_generate_structured_falls_back_to_text() -> None:
+    client = FakeClient(text='{"label": "bug"}')
+    result = GeminiProvider(model="m", client=client).generate_structured(
+        "oi", ClassifyResponse
+    )
+    assert result == ClassifyResponse(label="bug")
+
+
+def test_generate_structured_rejects_invalid_contract() -> None:
+    client = FakeClient(text='{"label": 123}')
+    with pytest.raises(ContractError):
+        GeminiProvider(model="m", client=client).generate_structured(
+            "oi", ClassifyResponse
+        )
+
+
+def test_generate_structured_accepts_llm_protocol() -> None:
+    provider: LLMProvider = GeminiProvider(
+        model="m", client=FakeClient(parsed=ClassifyResponse(label="bug"))
+    )
+    assert provider.generate_structured("oi", ClassifyResponse).label == "bug"

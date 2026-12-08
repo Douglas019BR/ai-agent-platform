@@ -7,6 +7,7 @@ import httpx
 import httpx2
 from google.genai import Client, types
 from google.genai import errors as genai_errors
+from pydantic import BaseModel
 
 from ai_agent_platform.errors import (
     ProviderAuthenticationError,
@@ -16,13 +17,19 @@ from ai_agent_platform.errors import (
     ProviderUnavailableError,
 )
 from ai_agent_platform.providers.protocols import LLMProvider
+from ai_agent_platform.structured import parse_structured
 
 _TRANSIENT_ERRORS = (ProviderRateLimitError, ProviderUnavailableError)
 DEFAULT_TIMEOUT_MS = 30_000
 
 
 class _Models(Protocol):
-    def generate_content(self, model: str, contents: str) -> Any: ...
+    def generate_content(
+        self,
+        model: str,
+        contents: str,
+        config: types.GenerateContentConfig | None = None,
+    ) -> Any: ...
 
 
 class _Client(Protocol):
@@ -80,12 +87,13 @@ class GeminiProvider(LLMProvider):
         self._backoff_seconds = backoff_seconds
         self._sleep = sleep
 
-    def generate(self, prompt: str) -> str:
+    def _request(self, prompt: str, config: types.GenerateContentConfig | None) -> Any:
         for attempt in range(self._max_attempts):
             try:
-                response = self._client.models.generate_content(
+                return self._client.models.generate_content(
                     model=self._model,
                     contents=prompt,
+                    config=config,
                 )
             except genai_errors.APIError as exc:
                 error = _translate_error(exc)
@@ -103,8 +111,24 @@ class GeminiProvider(LLMProvider):
                 raise ProviderError(
                     "Falha de comunicação com o provedor de LLM."
                 ) from exc
-
-            if not response.text:
-                raise ProviderError("O provedor de LLM retornou uma resposta vazia.")
-            return cast(str, response.text)
         raise ProviderError("O provedor de LLM não retornou uma resposta.")
+
+    def generate(self, prompt: str) -> str:
+        response = self._request(prompt, None)
+        if not response.text:
+            raise ProviderError("O provedor de LLM retornou uma resposta vazia.")
+        return cast(str, response.text)
+
+    def generate_structured[T: BaseModel](self, prompt: str, schema: type[T]) -> T:
+        config = types.GenerateContentConfig(
+            response_mime_type="application/json",
+            response_schema=schema,
+        )
+        response = self._request(prompt, config)
+        parsed = getattr(response, "parsed", None)
+        if parsed is not None:
+            return cast(T, parsed)
+        text = getattr(response, "text", None)
+        if not text:
+            raise ProviderError("O provedor de LLM retornou uma resposta vazia.")
+        return parse_structured(cast(str, text), schema)

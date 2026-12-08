@@ -118,7 +118,7 @@ Nenhum corpo de erro expõe prompt, texto enviado, saída do modelo ou `GOOGLE_A
 
 - Sem correlation ID (adiado para a Semana 7 — observabilidade distribuída).
 - Sem cancelamento cooperativo: o timeout cobre o caso síncrono; o cancelamento de tarefa assíncrona fica para a Semana 2+.
-- Structured output ainda é JSON no prompt + validação Pydantic após o fato; o `response_schema` nativo do SDK não está aplicado.
+- Structured output usa `generate_structured` com `response_schema` nativo no `GeminiProvider`, mas o caminho real foi validado apenas com cliente fake (a chave pessoal ainda não foi usada). `/chat` continua textual. `parse_structured` segue como validação final e fallback.
 - Extração dinâmica aceita apenas os tipos escalares listados acima, no máximo 3 campos; listas e objetos aninhados ficam de fora.
 - Provedor real **não validado**: `GOOGLE_API_KEY` não definida e o modelo gratuito da conta segue sem confirmação. Tudo foi testado offline com fakes.
 

@@ -14,7 +14,7 @@ O usuário pediu que `POST /extract` extraia campos informados pelo cliente, por
 
 A resposta é sempre um objeto plano com exatamente as chaves pedidas. A validação usa `pydantic.create_model(..., __config__=ConfigDict(extra="forbid"))` com campos obrigatórios e reaproveita `parse_structured`, mantendo o caminho de `ContractError` → 502 `contract_error` sem ecoar texto, saída ou credencial. A coerção é lax (`"32"` → `32`).
 
-O prompt é montado com template fixo; nomes e tipos entram como dados delimitados, nunca como instruções livres. A porta `LLMProvider.generate(prompt: str) -> str` permanece inalterada.
+O prompt é montado com template fixo; nomes e tipos entram como dados delimitados, nunca como instruções livres. A geração estruturada passou a ser expressa por `StructuredGenerationProvider.generate_structured`; `LLMProvider` compõe essa porta e a porta textual (`generate`), que continua atendendo `/chat`.
 
 ## Opções consideradas
 
@@ -29,8 +29,8 @@ O prompt é montado com template fixo; nomes e tipos entram como dados delimitad
 
 - Mudança quebrável: requests sem `fields` agora retornam 422. Testes, demo offline e README foram atualizados.
 - Superfície de entrada maior: nomes viram chaves de modelo dinâmico e trecho do prompt; a validação de identificador e a allowlist de tipos são a barreira.
-- `FakeLLMProvider` continua determinístico e intocado; cada teste configura o JSON desejado.
-- Listas, objetos aninhados e `response_schema` nativo ficam fora; a garantia continua sendo validação após o fato.
+- `FakeLLMProvider` continua determinístico, mas ganhou `generate_structured` e o parâmetro `structured`; cada teste configura o JSON desejado.
+- Listas e objetos aninhados ficam fora. O `response_schema` nativo passou a ser usado por `generate_structured`, mas foi exercitado apenas com cliente fake; `parse_structured` continua como validação final e fallback.
 
 ## Referências
 
