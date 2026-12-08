@@ -51,3 +51,12 @@
 - Verifiquei: `uv run ruff format --check src tests scripts`, `uv run ruff check src tests scripts`, `uv run mypy` strict, `uv run pytest -q` (165 passed), `uv run python scripts/secret_scan.py` e `uv run python -m ai_agent_platform.demo_offline` — todos verdes; `_safe_loc` passou a reconhecer `name`, `content` e `prompt_id` no `loc` dos 422.
 - Decisão/dúvida: todas as recomendações aprovadas, exceto `GET` de prompt apagado: por decisão do usuário retorna **200 com `deleted_at` preenchido**, enquanto `list` continua excluindo apagados. Repositório em memória compartilhado em `app.state`; sem lock (risco de check-then-act documentado, para ser resolvido transacionalmente com Firestore na Semana 3). Resposta plana, sem envelope.
 - Próximo passo: verificação, revisão do `deepseek-flash` e commit no PR #2; CodeRabbit apenas na revisão final do PR.
+
+## 2026-12-07 (fechamento da Semana 2)
+
+- Entreguei: ADR-0003 de persistência (Firestore/DynamoDB/Cosmos, somente desenho), `scripts/check_architecture.py` com teste e passo no CI, `codespell` como guardrail de typo com lista de exceções para português, e esta retrospectiva. Após revisão, o guardrail de imports foi reforçado para `from pacote import submodulo`, `firebase_admin` e o prefixo `repositories.memory_`.
+- Verifiquei: `uv run ruff format --check src tests scripts`, `uv run ruff check src tests scripts`, `uv run mypy` strict, `uv run pytest -q` (174 passed), `uv run python scripts/secret_scan.py`, `uv run python scripts/check_architecture.py`, `uv run codespell src tests scripts` e `uv run python -m ai_agent_platform.demo_offline` — todos verdes.
+- Funcionou: `PromptRepository`/`InMemory`/contract tests, `PromptService` + rotas `/prompts`, services de LLM, portas segregadas com `response_schema` nativo e fallback, validação de config/jitter, `null` na extração e documentos unificados.
+- Difícil: conciliar a meta "API assíncrona" do plano com a decisão de manter sync; o `response_schema` nativo validado só com fake; o `GET` de soft-deletado retornando 200 com `deleted_at` por decisão do usuário; duplicidade de nome com `list()` em memória (race check-then-act).
+- Pendências: Firestore + emulador (Semana 3), migração async com deadline/cancelamento, normalização de labels com `casefold`, chave real e modelo gratuito não validados.
+- Próximo passo: revisão do `deepseek-flash`, commit e push no PR #2, depois `full review` do CodeRabbit conforme decisão do usuário.
