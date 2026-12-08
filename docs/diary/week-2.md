@@ -11,3 +11,10 @@
 - Verifiquei: `uv run ruff format --check src tests scripts`, `uv run ruff check src tests scripts`, `uv run mypy` strict, `uv run pytest -q` (110 passed) e `uv run python scripts/secret_scan.py` — todos verdes.
 - Decisão/dúvida: decisões do usuário — `UUID` (com conversão futura para document id do Firestore), CRUD com `delete`, `save -> None`, `PromptNotFoundError`, erro em `domain/errors.py`. Soft delete por decisão do usuário: `deleted_at` preenchido por clock injetável; `get` devolve apagados, `list` exclui; `delete` em id ausente levanta `PromptNotFoundError`. `LLMProvider` permanece em `providers/protocols.py`; `PromptService`, `settings.py` e Firestore ficam para passos seguintes. Registrado como detalhes além do mínimo do plano da Semana 2.
 - Próximo passo: revisão do `deepseek-flash`, push da branch e abertura do PR com revisão do CodeRabbit.
+
+## 2026-12-07 (Semana 2, Passo 2 — null na extração)
+
+- Entreguei: `parse_extraction` monta campos com `(_TYPE_MAP[field_type] | None, ...)`, mantendo `...` para chave obrigatória; prompt passa a exigir todas as chaves, `null` para dados ausentes e proibição de inventar valores. Testes de `null` para todos os cinco tipos, caso com irmãos presentes e dois testes de API.
+- Verifiquei: `uv run ruff format --check src tests scripts`, `uv run ruff check src tests scripts`, `uv run mypy` strict, `uv run pytest -q` (118 passed) e `uv run python scripts/secret_scan.py` — todos verdes.
+- Decisão/dúvida: `null` aceito em todos os tipos por decisão do usuário; coerção lax mantida (decisão de `strict=True` fica separada); resposta plana mantida; services entram em frente separada. Trabalho aplicado na mesma branch `week-2-architecture`/PR #2, conforme decisão do usuário. A fusão dos documentos de estudo foi commitada em `main` antes desta mudança.
+- Próximo passo: revisão do `deepseek-flash` e push para o PR #2; depois Service Layer.

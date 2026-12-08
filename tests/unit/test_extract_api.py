@@ -26,6 +26,26 @@ def test_extract_fields_returns_flat_dynamic_contract() -> None:
     assert response.json() == _DYNAMIC
 
 
+def test_null_fields_returns_200() -> None:
+    output = '{"nome": "João", "idade": null, "profissao": null}'
+    app = create_app(FakeLLMProvider(output))
+    with TestClient(app) as client:
+        response = client.post("/extract", json=_REQUEST)
+    assert response.status_code == 200
+    assert response.json() == {"nome": "João", "idade": None, "profissao": None}
+
+
+def test_null_date_returns_200() -> None:
+    app = create_app(FakeLLMProvider('{"nascimento": null}'))
+    with TestClient(app) as client:
+        response = client.post(
+            "/extract",
+            json={"text": "oi", "fields": {"nascimento": "date"}},
+        )
+    assert response.status_code == 200
+    assert response.json() == {"nascimento": None}
+
+
 @pytest.mark.parametrize(
     "payload",
     [

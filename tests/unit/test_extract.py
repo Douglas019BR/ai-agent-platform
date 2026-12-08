@@ -18,11 +18,38 @@ def test_build_prompt_includes_names_and_types() -> None:
     assert "idade (int)" in prompt
     assert "profissao (string)" in prompt
     assert "AAAA-MM-DD" in prompt
+    assert "null" in prompt
+    assert "não invente" in prompt
 
 
 def test_parse_dynamic_fields() -> None:
     result = parse_extraction(json.dumps(_DYNAMIC), _FIELDS)
     assert result.model_dump() == _DYNAMIC
+
+
+@pytest.mark.parametrize(
+    ("fields", "output", "expected"),
+    [
+        ({"nome": "string"}, '{"nome": null}', {"nome": None}),
+        ({"idade": "int"}, '{"idade": null}', {"idade": None}),
+        ({"media": "float"}, '{"media": null}', {"media": None}),
+        ({"ativo": "bool"}, '{"ativo": null}', {"ativo": None}),
+        ({"nascimento": "date"}, '{"nascimento": null}', {"nascimento": None}),
+    ],
+)
+def test_null_accepted_per_type(
+    fields: dict[str, str], output: str, expected: dict[str, object]
+) -> None:
+    assert parse_extraction(output, fields).model_dump() == expected
+
+
+def test_null_with_present_siblings() -> None:
+    output = '{"nome": "João", "idade": null, "profissao": null}'
+    assert parse_extraction(output, _FIELDS).model_dump() == {
+        "nome": "João",
+        "idade": None,
+        "profissao": None,
+    }
 
 
 def test_dynamic_fields_coerce_numeric_string() -> None:
