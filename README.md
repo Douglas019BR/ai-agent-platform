@@ -88,11 +88,22 @@ Response (`200`):
 { "label": "bug" }
 ```
 
+### `/prompts` (somente em memória)
+
+- `POST /prompts` → `201` com `{ "id", "name", "content", "deleted_at" }`.
+- `GET /prompts` → `200` com a lista de prompts ativos.
+- `GET /prompts/{id}` → `200`; um prompt apagado continua visível com `deleted_at` preenchido.
+- `DELETE /prompts/{id}` → `204` (soft delete; some da lista).
+
+O repositório é em memória: os dados são perdidos ao reiniciar o processo. Firestore entra apenas na Semana 3.
+
 ## Tabela de erros
 
 | Status | `type` | Causa |
 |---:|---|---|
-| 422 | (FastAPI/Pydantic) | Entrada inválida: vazia, só espaços, texto acima de 4000 caracteres, `labels` vazio/acima de 10/com mais de 64 caracteres, `fields` inválido (tipo, nome, quantidade) |
+| 404 | `prompt_not_found` | Prompt inexistente |
+| 409 | `duplicate_prompt_name` | Já existe um prompt ativo com esse nome |
+| 422 | (FastAPI/Pydantic) | Entrada inválida: vazia, só espaços, texto acima de 4000 caracteres, `labels` vazio/acima de 10/com mais de 64 caracteres, `fields` inválido (tipo, nome, quantidade), UUID de prompt inválido |
 | 429 | `rate_limit` | Rate limit do provedor (esgotado após retry) |
 | 502 | `authentication` | Falha de autenticação com o provedor |
 | 502 | `provider_error` | Erro não classificado do provedor (inclusive resposta vazia) |

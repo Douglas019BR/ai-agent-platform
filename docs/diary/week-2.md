@@ -39,3 +39,15 @@
 - Verifiquei: `uv run ruff format --check src tests scripts`, `uv run ruff check src tests scripts`, `uv run mypy` strict, `uv run pytest -q` (148 passed), `uv run python scripts/secret_scan.py` e `uv run python -m ai_agent_platform.demo_offline` — todos verdes.
 - Decisão/dúvida: todas as recomendações aprovadas pelo usuário: validação no construtor (sem `settings.py` agora), erro de config sem handler, jitter injetável com identidade, deadline total apenas documentado (~93s no pior caso), timeout fora do retry e sem `close()` no client. README atualizado com a política, o motivo dos dois backends HTTP e o lifecycle do client. `bool` como `max_attempts` não foi tratado (mypy desencoraja); registrado como nota.
 - Próximo passo: revisão do `deepseek-flash` e commit no PR #2; depois, normalização de labels ou config tipada.
+
+## 2026-12-07 (decisões de escopo)
+
+- Decisão/dúvida: o usuário reforçou que **Firestore não entra na Semana 2**. Nenhum `FirestorePromptRepository`, emulador, `FIRESTORE_EMULATOR_HOST` ou persistência real nesta semana; `PromptRepository`/`PromptService` ficam exercitados apenas com a implementação em memória.
+- Decisão/dúvida: após discussão sobre `plano-estudos.md` (resultado esperado assíncrono) e `ADR-0001` (sync nesta semana), o usuário decidiu **manter o desenho síncrono** em portas, services e rotas `def`. Migração para cliente `aio`, `asyncio.wait_for`, deadline e cancelamento cooperativo fica para passo posterior, documentada como pendência.
+
+## 2026-12-07 (Semana 2, Passo 6 — PromptService e rotas /prompts)
+
+- Entreguei: `DuplicatePromptNameError`, `PromptService` (id gerado no service, unicidade de nome entre ativos), schemas `PromptCreateRequest`/`PromptResponse`, rotas `POST/GET/GET{id}/DELETE /prompts` com 201/200/404/409/204, handlers de domínio e injeção via `get_prompt_repository`/`get_prompt_service`. `create_app` ganhou parâmetro opcional `prompt_repository`; chamadores atuais seguem válidos. Nenhum Firestore, emulador ou variável de persistência.
+- Verifiquei: `uv run ruff format --check src tests scripts`, `uv run ruff check src tests scripts`, `uv run mypy` strict, `uv run pytest -q` (165 passed), `uv run python scripts/secret_scan.py` e `uv run python -m ai_agent_platform.demo_offline` — todos verdes; `_safe_loc` passou a reconhecer `name`, `content` e `prompt_id` no `loc` dos 422.
+- Decisão/dúvida: todas as recomendações aprovadas, exceto `GET` de prompt apagado: por decisão do usuário retorna **200 com `deleted_at` preenchido**, enquanto `list` continua excluindo apagados. Repositório em memória compartilhado em `app.state`; sem lock (risco de check-then-act documentado, para ser resolvido transacionalmente com Firestore na Semana 3). Resposta plana, sem envelope.
+- Próximo passo: verificação, revisão do `deepseek-flash` e commit no PR #2; CodeRabbit apenas na revisão final do PR.
