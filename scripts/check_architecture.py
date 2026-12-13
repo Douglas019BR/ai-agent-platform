@@ -6,6 +6,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SCAN_DIRS = (
     ROOT / "src/ai_agent_platform/domain",
     ROOT / "src/ai_agent_platform/services",
+    ROOT / "src/ai_agent_platform/tasks",
 )
 FORBIDDEN_PREFIXES = (
     "fastapi",

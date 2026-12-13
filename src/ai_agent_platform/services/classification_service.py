@@ -1,6 +1,6 @@
-from ai_agent_platform.classify import build_classify_prompt, validate_label
 from ai_agent_platform.providers.protocols import StructuredGenerationProvider
 from ai_agent_platform.schemas.classify import ClassifyResponse
+from ai_agent_platform.tasks.classify import build_classify_prompt, validate_label
 
 
 class ClassificationService:

@@ -60,3 +60,9 @@
 - Difícil: conciliar a meta "API assíncrona" do plano com a decisão de manter sync; o `response_schema` nativo validado só com fake; o `GET` de soft-deletado retornando 200 com `deleted_at` por decisão do usuário; duplicidade de nome com `list()` em memória (race check-then-act).
 - Pendências: Firestore + emulador (Semana 3), migração async com deadline/cancelamento, normalização de labels com `casefold`, chave real e modelo gratuito não validados.
 - Próximo passo: revisão do `deepseek-flash`, commit e push no PR #2, depois `full review` do CodeRabbit conforme decisão do usuário.
+
+## 2026-12-07 (organização: pacote `tasks`)
+
+- Entreguei: `classify.py` e `extract.py` movidos para `src/ai_agent_platform/tasks/`, com `tasks/__init__.py`; imports atualizados em services e testes puros. `structured.py` e `errors.py` permanecem compartilhados na raiz, pois são usados também pelos providers. `check_architecture.py` passou a varrer `tasks/` também.
+- Decisão/dúvida: o usuário escolheu um pacote explícito para as funções puras de caso de uso (montagem de prompt + validação de saída), deixando a raiz apenas para composition root e demos. Nenhuma mudança de comportamento.
+- Próximo passo: verificação, revisão do `deepseek-flash` e commit no PR #2.

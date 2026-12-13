@@ -2,8 +2,8 @@ from collections.abc import Mapping
 
 from pydantic import BaseModel
 
-from ai_agent_platform.extract import build_extract_prompt, build_extraction_model
 from ai_agent_platform.providers.protocols import StructuredGenerationProvider
+from ai_agent_platform.tasks.extract import build_extract_prompt, build_extraction_model
 
 
 class ExtractionService:

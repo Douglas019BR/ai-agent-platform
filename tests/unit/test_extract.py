@@ -4,7 +4,7 @@ from datetime import date
 import pytest
 
 from ai_agent_platform.errors import ContractError
-from ai_agent_platform.extract import build_extract_prompt, parse_extraction
+from ai_agent_platform.tasks.extract import build_extract_prompt, parse_extraction
 
 _FIELDS = {"nome": "string", "idade": "int", "profissao": "string"}
 _DYNAMIC = {"nome": "João", "idade": 32, "profissao": "TI"}
