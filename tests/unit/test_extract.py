@@ -4,7 +4,11 @@ from datetime import date
 import pytest
 
 from ai_agent_platform.errors import ContractError
-from ai_agent_platform.tasks.extract import build_extract_prompt, parse_extraction
+from ai_agent_platform.tasks.extract import (
+    build_extract_prompt,
+    build_extraction_model,
+    parse_extraction,
+)
 
 _FIELDS = {"nome": "string", "idade": "int", "profissao": "string"}
 _DYNAMIC = {"nome": "João", "idade": 32, "profissao": "TI"}
@@ -20,6 +24,17 @@ def test_build_prompt_includes_names_and_types() -> None:
     assert "AAAA-MM-DD" in prompt
     assert "null" in prompt
     assert "não invente" in prompt
+
+
+def test_provider_schema_ignores_extra_keys() -> None:
+    model = build_extraction_model({"nome": "string"}, forbid_extra=False)
+    result = model.model_validate({"nome": "João", "extra": "x"})
+    assert result.model_dump() == {"nome": "João"}
+
+
+def test_validation_model_forbids_extra_keys() -> None:
+    with pytest.raises(ContractError, match="contrato"):
+        parse_extraction('{"nome": "João", "extra": "x"}', {"nome": "string"})
 
 
 def test_parse_dynamic_fields() -> None:

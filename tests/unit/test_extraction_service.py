@@ -40,6 +40,15 @@ def test_extract_rejects_invalid_contract() -> None:
         service.extract("João", _FIELDS)
 
 
+def test_extra_key_from_provider_is_ignored() -> None:
+    output = json.dumps({"nome": "João", "idade": 32, "extra": "x"})
+    service = ExtractionService(FakeLLMProvider(structured=output))
+    assert service.extract("João", _FIELDS).model_dump() == {
+        "nome": "João",
+        "idade": 32,
+    }
+
+
 def test_extract_propagates_provider_failure() -> None:
     with pytest.raises(ProviderRateLimitError):
         ExtractionService(FailingProvider()).extract("João", _FIELDS)

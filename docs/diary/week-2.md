@@ -66,3 +66,10 @@
 - Entreguei: `classify.py` e `extract.py` movidos para `src/ai_agent_platform/tasks/`, com `tasks/__init__.py`; imports atualizados em services e testes puros. `structured.py` e `errors.py` permanecem compartilhados na raiz, pois são usados também pelos providers. `check_architecture.py` passou a varrer `tasks/` também.
 - Decisão/dúvida: o usuário escolheu um pacote explícito para as funções puras de caso de uso (montagem de prompt + validação de saída), deixando a raiz apenas para composition root e demos. Nenhuma mudança de comportamento.
 - Próximo passo: verificação, revisão do `deepseek-flash` e commit no PR #2.
+
+## 2026-12-13 (correção do response_schema nativo)
+
+- Entreguei: `build_extraction_model(fields, forbid_extra=False)` para o schema enviado ao Gemini e o modelo com `extra="forbid"` apenas na validação final em `ExtractionService`. Diagnóstico com chave real mostrou `400 INVALID_ARGUMENT: Unknown name "additional_properties"` causado por `ConfigDict(extra="forbid")` no schema nativo.
+- Decisão/dúvida: o usuário aceitou que chaves extras retornadas pelo modelo sejam **ignoradas** no caminho nativo (o SDK usa `extra="ignore"`); `extra="allow"` é recusado pelo SDK e `extra="forbid"` é recusado pela API Developer. Campos obrigatórios, tipos, datas e números finitos continuam gerando `ContractError`. README e ADR-0002 atualizados; testes ajustados para o novo contrato.
+- Verificação: guardrails locais verdes; o próximo passo é repetir o `curl` real de `/extract` com `date`/`float` para confirmar `200`.
+- Próximo passo: validação real com a chave e, se aprovada, atualizar a limitação do README.

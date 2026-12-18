@@ -30,17 +30,18 @@ def build_extract_prompt(text: str, fields: Mapping[str, str]) -> str:
     )
 
 
-def build_extraction_model(fields: Mapping[str, str]) -> type[BaseModel]:
+def build_extraction_model(
+    fields: Mapping[str, str], *, forbid_extra: bool = True
+) -> type[BaseModel]:
     field_definitions: dict[str, Any] = {
         name: (_TYPE_MAP[field_type] | None, ...) for name, field_type in fields.items()
     }
+    model_kwargs: dict[str, Any] = {}
+    if forbid_extra:
+        model_kwargs["__config__"] = ConfigDict(extra="forbid")
     return cast(
         type[BaseModel],
-        create_model(
-            "DynamicExtraction",
-            __config__=ConfigDict(extra="forbid"),
-            **field_definitions,
-        ),
+        create_model("DynamicExtraction", **model_kwargs, **field_definitions),
     )
 
 

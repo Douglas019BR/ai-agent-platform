@@ -100,7 +100,6 @@ def test_validation_error_does_not_echo_field_keys() -> None:
     "output",
     [
         "não é json",
-        json.dumps({**_DYNAMIC, "extra": "x"}),
         json.dumps({"nome": "João", "idade": 32}),
         json.dumps({"nome": "João", "idade": "trinta", "profissao": "TI"}),
     ],
@@ -119,6 +118,15 @@ def test_invalid_output_is_controlled(output: str) -> None:
     }
     assert "SEGREDO" not in response.text
     assert "GOOGLE_API_KEY" not in response.text
+
+
+def test_extra_key_from_model_is_ignored() -> None:
+    output = json.dumps({**_DYNAMIC, "extra": "x"})
+    app = create_app(FakeLLMProvider(structured=output))
+    with TestClient(app) as client:
+        response = client.post("/extract", json=_REQUEST)
+    assert response.status_code == 200
+    assert response.json() == _DYNAMIC
 
 
 def test_iso_date_returns_200() -> None:

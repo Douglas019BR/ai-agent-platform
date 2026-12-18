@@ -30,7 +30,7 @@ O prompt é montado com template fixo; nomes e tipos entram como dados delimitad
 - Mudança quebrável: requests sem `fields` agora retornam 422. Testes, demo offline e README foram atualizados.
 - Superfície de entrada maior: nomes viram chaves de modelo dinâmico e trecho do prompt; a validação de identificador e a allowlist de tipos são a barreira.
 - `FakeLLMProvider` continua determinístico, mas ganhou `generate_structured` e o parâmetro `structured`; cada teste configura o JSON desejado.
-- Listas e objetos aninhados ficam fora. O `response_schema` nativo passou a ser usado por `generate_structured`, mas foi exercitado apenas com cliente fake; `parse_structured` continua como validação final e fallback.
+- Listas e objetos aninhados ficam fora. O `response_schema` nativo é usado por `generate_structured`, mas o schema enviado ao Gemini não contém `extra="forbid"` — a API Developer rejeita `additionalProperties`. Chaves extras do modelo são ignoradas; `parse_structured` continua como validação final de campos obrigatórios, tipos, datas e números finitos.
 
 ## Referências
 
