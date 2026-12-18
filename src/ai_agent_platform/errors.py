@@ -18,5 +18,9 @@ class ProviderTimeoutError(ProviderError):
     pass
 
 
+class ProviderConfigurationError(Exception):
+    pass
+
+
 class ContractError(Exception):
     pass

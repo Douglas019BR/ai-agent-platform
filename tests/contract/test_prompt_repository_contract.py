@@ -1,0 +1,84 @@
+from collections.abc import Callable
+from datetime import UTC, datetime
+from typing import cast
+from uuid import uuid4
+
+import pytest
+
+from ai_agent_platform.domain.errors import PromptNotFoundError
+from ai_agent_platform.domain.models.prompt import Prompt
+from ai_agent_platform.domain.protocols import PromptRepository
+from ai_agent_platform.repositories.memory_prompt_repository import (
+    InMemoryPromptRepository,
+)
+
+_FIXED_NOW = datetime(2026, 12, 7, tzinfo=UTC)
+
+
+def _memory_factory() -> PromptRepository:
+    return InMemoryPromptRepository(clock=lambda: _FIXED_NOW)
+
+
+@pytest.fixture(params=[pytest.param(_memory_factory, id="in-memory")])
+def make_repository(request: pytest.FixtureRequest) -> Callable[[], PromptRepository]:
+    return cast(Callable[[], PromptRepository], request.param)
+
+
+def _prompt(name: str = "exemplo") -> Prompt:
+    return Prompt(id=uuid4(), name=name, content="conteúdo sintético")
+
+
+def test_save_then_get(make_repository: Callable[[], PromptRepository]) -> None:
+    repository = make_repository()
+    prompt = _prompt()
+    repository.save(prompt)
+    assert repository.get(prompt.id) == prompt
+
+
+def test_get_missing(make_repository: Callable[[], PromptRepository]) -> None:
+    repository = make_repository()
+    missing = uuid4()
+    with pytest.raises(PromptNotFoundError) as exc_info:
+        repository.get(missing)
+    assert exc_info.value.prompt_id == missing
+
+
+def test_list_empty(make_repository: Callable[[], PromptRepository]) -> None:
+    assert make_repository().list() == []
+
+
+def test_list_returns_all_saved_ids(
+    make_repository: Callable[[], PromptRepository],
+) -> None:
+    repository = make_repository()
+    prompts = [_prompt("a"), _prompt("b")]
+    for prompt in prompts:
+        repository.save(prompt)
+    assert {item.id for item in repository.list()} == {item.id for item in prompts}
+
+
+def test_save_upserts(make_repository: Callable[[], PromptRepository]) -> None:
+    repository = make_repository()
+    prompt = _prompt()
+    repository.save(prompt)
+    repository.save(prompt.model_copy(update={"name": "novo nome"}))
+    assert repository.get(prompt.id).name == "novo nome"
+    assert len(repository.list()) == 1
+
+
+def test_delete_is_soft(make_repository: Callable[[], PromptRepository]) -> None:
+    repository = make_repository()
+    prompt = _prompt()
+    repository.save(prompt)
+    repository.delete(prompt.id)
+    deleted = repository.get(prompt.id)
+    assert deleted.deleted_at == _FIXED_NOW
+    assert prompt.deleted_at is None
+    assert repository.list() == []
+
+
+def test_delete_missing(make_repository: Callable[[], PromptRepository]) -> None:
+    repository = make_repository()
+    missing = uuid4()
+    with pytest.raises(PromptNotFoundError):
+        repository.delete(missing)

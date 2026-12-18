@@ -1,19 +1,20 @@
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import BaseModel
 
 from ai_agent_platform.errors import ProviderRateLimitError
 from ai_agent_platform.main import create_app, get_provider
 from ai_agent_platform.providers.fake_llm_provider import FakeLLMProvider
-from ai_agent_platform.providers.protocols import LLMProvider
+from ai_agent_platform.providers.protocols import StructuredGenerationProvider
 
 
-class FailingProvider(LLMProvider):
-    def generate(self, prompt: str) -> str:
+class FailingProvider(StructuredGenerationProvider):
+    def generate_structured[T: BaseModel](self, prompt: str, schema: type[T]) -> T:
         raise ProviderRateLimitError("Limite de requisições do provedor excedido.")
 
 
 def test_classify_valid_returns_label() -> None:
-    app = create_app(FakeLLMProvider('{"label": "bug"}'))
+    app = create_app(FakeLLMProvider(structured='{"label": "bug"}'))
     with TestClient(app) as client:
         response = client.post(
             "/classify",
@@ -59,8 +60,7 @@ def test_classify_validation_error_does_not_echo_labels() -> None:
 
 
 def test_label_outside_list_is_controlled() -> None:
-    output = '{"label": "fora-da-lista"}'
-    app = create_app(FakeLLMProvider(output))
+    app = create_app(FakeLLMProvider(structured='{"label": "fora-da-lista"}'))
     with TestClient(app) as client:
         response = client.post(
             "/classify",
@@ -79,7 +79,7 @@ def test_label_outside_list_is_controlled() -> None:
 
 
 def test_label_case_mismatch_is_controlled() -> None:
-    app = create_app(FakeLLMProvider('{"label": "Bug"}'))
+    app = create_app(FakeLLMProvider(structured='{"label": "Bug"}'))
     with TestClient(app) as client:
         response = client.post(
             "/classify",

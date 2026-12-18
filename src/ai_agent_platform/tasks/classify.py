@@ -14,8 +14,12 @@ def build_classify_prompt(text: str, labels: list[str]) -> str:
     )
 
 
+def validate_label(label: str, labels: list[str]) -> str:
+    if label not in labels:
+        raise ContractError("O rótulo retornado não está na lista permitida.")
+    return label
+
+
 def parse_classification(text: str, labels: list[str]) -> str:
     result = parse_structured(text, ClassifyResponse)
-    if result.label not in labels:
-        raise ContractError("O rótulo retornado não está na lista permitida.")
-    return result.label
+    return validate_label(result.label, labels)
