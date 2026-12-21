@@ -6,13 +6,13 @@ from fastapi.testclient import TestClient
 from ai_agent_platform.errors import ProviderRateLimitError
 from ai_agent_platform.main import create_app, get_provider
 from ai_agent_platform.providers.fake_llm_provider import FakeLLMProvider
-from ai_agent_platform.providers.protocols import LLMProvider
+from ai_agent_platform.providers.protocols import TextGenerationProvider
 
 _FIELDS = {"nome": "string", "idade": "int", "profissao": "string"}
 _DYNAMIC = {"nome": "João", "idade": 32, "profissao": "TI"}
 
 
-class FailingProvider(LLMProvider):
+class FailingProvider(TextGenerationProvider):
     def generate(self, prompt: str) -> str:
         raise ProviderRateLimitError("Limite de requisições do provedor excedido.")
 
@@ -30,14 +30,18 @@ def main() -> None:
         response = client.post("/chat", json={"message": "Explique RAG"})
         _show("POST /chat", response.status_code, response.json())
 
-    with TestClient(create_app(FakeLLMProvider(json.dumps(_DYNAMIC)))) as client:
+    with TestClient(
+        create_app(FakeLLMProvider(structured=json.dumps(_DYNAMIC)))
+    ) as client:
         response = client.post(
             "/extract",
             json={"text": "João tem 32 anos e trabalha com TI", "fields": _FIELDS},
         )
         _show("POST /extract", response.status_code, response.json())
 
-    with TestClient(create_app(FakeLLMProvider('{"label": "bug"}'))) as client:
+    with TestClient(
+        create_app(FakeLLMProvider(structured='{"label": "bug"}'))
+    ) as client:
         response = client.post(
             "/classify",
             json={"text": "Meu app não abre", "labels": ["bug", "pergunta"]},
@@ -51,7 +55,7 @@ def main() -> None:
         _show("Erro 429", response.status_code, response.json())
 
     with TestClient(
-        create_app(FakeLLMProvider('{"label": "fora-da-lista"}'))
+        create_app(FakeLLMProvider(structured='{"label": "fora-da-lista"}'))
     ) as client:
         response = client.post("/classify", json={"text": "teste", "labels": ["bug"]})
         _show("Erro 502", response.status_code, response.json())

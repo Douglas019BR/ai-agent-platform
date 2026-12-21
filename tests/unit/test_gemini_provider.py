@@ -5,9 +5,12 @@ import httpx2
 import pytest
 from google.genai import errors as genai_errors
 from google.genai import types
+from pydantic import BaseModel
 
 from ai_agent_platform.errors import (
+    ContractError,
     ProviderAuthenticationError,
+    ProviderConfigurationError,
     ProviderError,
     ProviderRateLimitError,
     ProviderTimeoutError,
@@ -15,37 +18,59 @@ from ai_agent_platform.errors import (
 )
 from ai_agent_platform.providers.gemini import DEFAULT_TIMEOUT_MS, GeminiProvider
 from ai_agent_platform.providers.protocols import LLMProvider
+from ai_agent_platform.schemas.classify import ClassifyResponse
 
 
 class FakeModels:
     def __init__(
-        self, error: Exception | None = None, text: str | None = "resposta fake"
+        self,
+        error: Exception | None = None,
+        text: str | None = "resposta fake",
+        parsed: BaseModel | None = None,
     ) -> None:
         self._error = error
         self._text = text
+        self._parsed = parsed
+        self.configs: list[types.GenerateContentConfig | None] = []
 
-    def generate_content(self, model: str, contents: str) -> Any:
+    def generate_content(
+        self,
+        model: str,
+        contents: str,
+        config: types.GenerateContentConfig | None = None,
+    ) -> Any:
+        self.configs.append(config)
         if self._error is not None:
             raise self._error
-        return type("FakeResponse", (), {"text": self._text})()
+        return type("FakeResponse", (), {"text": self._text, "parsed": self._parsed})()
 
 
 class FakeClient:
     def __init__(
-        self, error: Exception | None = None, text: str | None = "resposta fake"
+        self,
+        error: Exception | None = None,
+        text: str | None = "resposta fake",
+        parsed: BaseModel | None = None,
     ) -> None:
-        self.models = FakeModels(error, text)
+        self.models = FakeModels(error, text, parsed)
 
 
 class RetryModels:
     def __init__(self, errors: list[Exception], text: str = "ok") -> None:
         self._errors = errors
         self._text = text
+        self.configs: list[types.GenerateContentConfig | None] = []
 
-    def generate_content(self, model: str, contents: str) -> Any:
+    def generate_content(
+        self,
+        model: str,
+        contents: str,
+        config: types.GenerateContentConfig | None = None,
+    ) -> Any:
+        self.configs.append(config)
         if self._errors:
             raise self._errors.pop(0)
-        return type("FakeResponse", (), {"text": self._text})()
+        return type("FakeResponse", (), {"text": self._text, "parsed": None})()
 
 
 class RetryClient:
@@ -230,3 +255,105 @@ def test_generic_exception_is_translated_without_echoing_detail() -> None:
     with pytest.raises(ProviderError, match="Falha de comunicação") as exc_info:
         provider.generate("oi")
     assert "detalhe_interno_sensivel" not in str(exc_info.value)
+
+
+def test_generate_structured_uses_parsed_response() -> None:
+    parsed = ClassifyResponse(label="bug")
+    client = FakeClient(parsed=parsed)
+    result = GeminiProvider(model="m", client=client).generate_structured(
+        "oi", ClassifyResponse
+    )
+    assert result == parsed
+    config = client.models.configs[0]
+    assert config is not None
+    assert config.response_mime_type == "application/json"
+    assert config.response_schema is ClassifyResponse
+
+
+def test_generate_structured_falls_back_to_text() -> None:
+    client = FakeClient(text='{"label": "bug"}')
+    result = GeminiProvider(model="m", client=client).generate_structured(
+        "oi", ClassifyResponse
+    )
+    assert result == ClassifyResponse(label="bug")
+
+
+def test_generate_structured_rejects_invalid_contract() -> None:
+    client = FakeClient(text='{"label": 123}')
+    with pytest.raises(ContractError):
+        GeminiProvider(model="m", client=client).generate_structured(
+            "oi", ClassifyResponse
+        )
+
+
+def test_generate_structured_accepts_llm_protocol() -> None:
+    provider: LLMProvider = GeminiProvider(
+        model="m", client=FakeClient(parsed=ClassifyResponse(label="bug"))
+    )
+    assert provider.generate_structured("oi", ClassifyResponse).label == "bug"
+
+
+@pytest.mark.parametrize("max_attempts", [0, -1, 11])
+def test_invalid_max_attempts_is_rejected(max_attempts: int) -> None:
+    with pytest.raises(ProviderConfigurationError):
+        GeminiProvider(model="m", client=FakeClient(), max_attempts=max_attempts)
+
+
+@pytest.mark.parametrize("backoff", [-1.0, float("nan"), float("inf"), 61.0])
+def test_invalid_backoff_is_rejected(backoff: float) -> None:
+    with pytest.raises(ProviderConfigurationError):
+        GeminiProvider(model="m", client=FakeClient(), backoff_seconds=backoff)
+
+
+@pytest.mark.parametrize("timeout_ms", [0, -1, 300_001])
+def test_invalid_timeout_is_rejected(timeout_ms: int) -> None:
+    with pytest.raises(ProviderConfigurationError):
+        GeminiProvider(model="m", client=FakeClient(), timeout_ms=timeout_ms)
+
+
+def test_boundary_config_values_are_accepted() -> None:
+    provider = GeminiProvider(
+        model="m",
+        client=FakeClient(),
+        max_attempts=1,
+        backoff_seconds=0.0,
+        timeout_ms=1,
+    )
+    assert provider.generate("oi") == "resposta fake"
+
+
+def test_jitter_is_applied_to_backoff() -> None:
+    sleeps: list[float] = []
+    delays: list[float] = []
+
+    def jitter(delay: float) -> float:
+        delays.append(delay)
+        return delay / 2
+
+    error = genai_errors.APIError(503, {"message": "erro"})
+    provider = GeminiProvider(
+        model="m",
+        client=RetryClient([error, error, error]),
+        jitter=jitter,
+        sleep=sleeps.append,
+    )
+    with pytest.raises(ProviderUnavailableError):
+        provider.generate("oi")
+    assert delays == [1.0, 2.0]
+    assert sleeps == [0.5, 1.0]
+
+
+def test_configuration_error_is_not_provider_error() -> None:
+    assert not issubclass(ProviderConfigurationError, ProviderError)
+
+
+def test_client_build_failure_is_configuration_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class BrokenClient:
+        def __init__(self, **kwargs: Any) -> None:
+            raise RuntimeError("falha interna")
+
+    monkeypatch.setattr("ai_agent_platform.providers.gemini.Client", BrokenClient)
+    with pytest.raises(ProviderConfigurationError):
+        GeminiProvider(model="m", api_key="chave-ficticia")

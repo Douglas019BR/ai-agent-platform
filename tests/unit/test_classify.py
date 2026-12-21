@@ -1,7 +1,10 @@
 import pytest
 
-from ai_agent_platform.classify import build_classify_prompt, parse_classification
 from ai_agent_platform.errors import ContractError
+from ai_agent_platform.tasks.classify import (
+    build_classify_prompt,
+    parse_classification,
+)
 
 _LABELS = ["bug", "pergunta", "reclamacao"]
 
