@@ -14,11 +14,15 @@ from ai_agent_platform.domain.models.prompt import Prompt
 from ai_agent_platform.domain.protocols import PromptRepository
 from ai_agent_platform.errors import (
     ContractError,
+    PromptRepositoryError,
     ProviderAuthenticationError,
     ProviderError,
     ProviderRateLimitError,
     ProviderTimeoutError,
     ProviderUnavailableError,
+    RepositoryPermissionError,
+    RepositoryTimeoutError,
+    RepositoryUnavailableError,
 )
 from ai_agent_platform.providers.protocols import LLMProvider
 from ai_agent_platform.repositories.memory_prompt_repository import (
@@ -92,6 +96,16 @@ def get_extraction_service(
     return ExtractionService(llm)
 
 
+def _repository_error_type(exc: PromptRepositoryError) -> tuple[int, str]:
+    if isinstance(exc, RepositoryUnavailableError):
+        return 503, "repository_unavailable"
+    if isinstance(exc, RepositoryTimeoutError):
+        return 504, "repository_timeout"
+    if isinstance(exc, RepositoryPermissionError):
+        return 502, "repository_permission"
+    return 502, "repository_error"
+
+
 def _error_type(exc: ProviderError) -> tuple[int, str]:
     if isinstance(exc, ProviderRateLimitError):
         return 429, "rate_limit"
@@ -126,6 +140,14 @@ def create_app(
     ) -> JSONResponse:
         body = ErrorResponse(error=ErrorBody(type="contract_error", message=str(exc)))
         return JSONResponse(status_code=502, content=body.model_dump())
+
+    @app.exception_handler(PromptRepositoryError)
+    async def repository_error_handler(
+        request: Request, exc: PromptRepositoryError
+    ) -> JSONResponse:
+        status_code, error_type = _repository_error_type(exc)
+        body = ErrorResponse(error=ErrorBody(type=error_type, message=str(exc)))
+        return JSONResponse(status_code=status_code, content=body.model_dump())
 
     @app.exception_handler(RequestValidationError)
     async def validation_error_handler(

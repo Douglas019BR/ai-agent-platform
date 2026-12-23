@@ -8,6 +8,15 @@ import pytest
 from ai_agent_platform.domain.errors import PromptNotFoundError
 from ai_agent_platform.domain.models.prompt import Prompt
 from ai_agent_platform.domain.protocols import PromptRepository
+from ai_agent_platform.firestore_emulator import (
+    DEFAULT_EMULATOR_PROJECT,
+    build_emulator_client,
+    clear_firestore,
+    require_emulator_host,
+)
+from ai_agent_platform.repositories.firestore_prompt_repository import (
+    FirestorePromptRepository,
+)
 from ai_agent_platform.repositories.memory_prompt_repository import (
     InMemoryPromptRepository,
 )
@@ -19,7 +28,19 @@ def _memory_factory() -> PromptRepository:
     return InMemoryPromptRepository(clock=lambda: _FIXED_NOW)
 
 
-@pytest.fixture(params=[pytest.param(_memory_factory, id="in-memory")])
+def _firestore_factory() -> PromptRepository:
+    host = require_emulator_host()
+    clear_firestore(DEFAULT_EMULATOR_PROJECT, host)
+    client = build_emulator_client(DEFAULT_EMULATOR_PROJECT)
+    return FirestorePromptRepository(client, clock=lambda: _FIXED_NOW)
+
+
+@pytest.fixture(
+    params=[
+        pytest.param(_memory_factory, id="in-memory"),
+        pytest.param(_firestore_factory, id="firestore", marks=pytest.mark.integration),
+    ]
+)
 def make_repository(request: pytest.FixtureRequest) -> Callable[[], PromptRepository]:
     return cast(Callable[[], PromptRepository], request.param)
 

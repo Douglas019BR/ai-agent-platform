@@ -24,3 +24,19 @@ class ProviderConfigurationError(Exception):
 
 class ContractError(Exception):
     pass
+
+
+class PromptRepositoryError(Exception):
+    pass
+
+
+class RepositoryUnavailableError(PromptRepositoryError):
+    pass
+
+
+class RepositoryTimeoutError(PromptRepositoryError):
+    pass
+
+
+class RepositoryPermissionError(PromptRepositoryError):
+    pass
