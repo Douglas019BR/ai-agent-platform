@@ -72,3 +72,11 @@ def test_list_excludes_deleted() -> None:
 def test_delete_missing_raises() -> None:
     with pytest.raises(PromptNotFoundError):
         _service().delete(uuid4())
+
+
+def test_delete_twice_raises() -> None:
+    service = _service()
+    prompt = service.create("resumo", "a")
+    service.delete(prompt.id)
+    with pytest.raises(PromptNotFoundError):
+        service.delete(prompt.id)

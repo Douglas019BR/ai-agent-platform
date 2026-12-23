@@ -93,3 +93,14 @@ def test_delete_missing_returns_404() -> None:
         response = client.delete(f"/prompts/{uuid4()}")
     assert response.status_code == 404
     assert response.json()["error"]["type"] == "prompt_not_found"
+
+
+def test_delete_twice_returns_404() -> None:
+    with _client() as client:
+        created = client.post(
+            "/prompts", json={"name": "resumo", "content": "a"}
+        ).json()
+        assert client.delete(f"/prompts/{created['id']}").status_code == 204
+        response = client.delete(f"/prompts/{created['id']}")
+    assert response.status_code == 404
+    assert response.json()["error"]["type"] == "prompt_not_found"

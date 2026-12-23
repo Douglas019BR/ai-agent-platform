@@ -17,7 +17,7 @@ class InMemoryPromptRepository(PromptRepository):
         self._clock = clock
 
     def save(self, prompt: Prompt) -> None:
-        self._items[prompt.id] = prompt
+        self._items[prompt.id] = prompt.model_copy(update={"deleted_at": None})
 
     def get(self, prompt_id: UUID) -> Prompt:
         try:
@@ -30,4 +30,6 @@ class InMemoryPromptRepository(PromptRepository):
 
     def delete(self, prompt_id: UUID) -> None:
         prompt = self.get(prompt_id)
-        self.save(prompt.model_copy(update={"deleted_at": self._clock()}))
+        if prompt.deleted_at is not None:
+            raise PromptNotFoundError(prompt_id)
+        self._items[prompt_id] = prompt.model_copy(update={"deleted_at": self._clock()})

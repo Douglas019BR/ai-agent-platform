@@ -82,3 +82,26 @@ def test_delete_missing(make_repository: Callable[[], PromptRepository]) -> None
     missing = uuid4()
     with pytest.raises(PromptNotFoundError):
         repository.delete(missing)
+
+
+def test_delete_twice_raises(make_repository: Callable[[], PromptRepository]) -> None:
+    repository = make_repository()
+    prompt = _prompt()
+    repository.save(prompt)
+    repository.delete(prompt.id)
+    first_deleted_at = repository.get(prompt.id).deleted_at
+    with pytest.raises(PromptNotFoundError):
+        repository.delete(prompt.id)
+    assert repository.get(prompt.id).deleted_at == first_deleted_at
+
+
+def test_save_resurrects_deleted(
+    make_repository: Callable[[], PromptRepository],
+) -> None:
+    repository = make_repository()
+    prompt = _prompt()
+    repository.save(prompt)
+    repository.delete(prompt.id)
+    repository.save(prompt.model_copy(update={"deleted_at": _FIXED_NOW}))
+    assert repository.get(prompt.id).deleted_at is None
+    assert [item.id for item in repository.list()] == [prompt.id]
