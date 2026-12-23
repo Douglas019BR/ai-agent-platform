@@ -11,3 +11,10 @@
 - Verifiquei com: `git diff --check` e conferência de que `src/` não mudou; guardrails seguem verdes (181 passed no Passo 0).
 - Decisão/dúvida: coleção `prompts`; unicidade como invariante de persistência (detalhe adiado para a implementação); documento espelha `Prompt`; `list()` não promete ordem; ADR atualizado agora. `created_at`/`updated_at` e `casefold` continuam adiados.
 - Próximo passo: revisão do `deepseek-flash`; depois implementar `FirestorePromptRepository` com emulador e transação de unicidade.
+
+## 2026-12-23 (Semana 3, Passo 2a — emulador e isolamento)
+
+- Entreguei: `docker-compose.yaml` (imagem oficial `google-cloud-cli:emulators`, `gcloud emulators firestore start`, porta publicada só em `127.0.0.1:8080`, estado efêmero), `firestore_emulator.py` com `require_emulator_host()` como guard-rail, `scripts/check_emulator.py`, `tests/unit/test_firestore_emulator.py`, `tests/integration/conftest.py` (autouse) e `test_emulator_reachable.py`; `[tool.pytest.ini_options]` com marker `integration` e `addopts = "-m 'not integration'"`; `.env.example` com `FIRESTORE_EMULATOR_HOST=127.0.0.1:8080`. Nenhum SDK do Firestore adicionado ainda.
+- Verifiquei com: `uv run ruff format --check src tests scripts`, `uv run ruff check src tests scripts`, `uv run mypy` strict, `uv run pytest -q` (183 passed, 1 deselected), `secret_scan`, `check_architecture`, `codespell`; guard bloqueia sem variável (`exit=1`); `docker-compose up -d` subiu o emulador (log "Dev App Server is now running"), `check_emulator.py` → HTTP 200 e `pytest -m integration -o addopts="" -q` → 1 passed. Ambiente: `docker-compose` v1.29.2 (sem plugin v2), por isso `docker-compose.yaml` com `version: "3.9"`.
+- Decisão/dúvida: imagem oficial Google (sem `firebase.json`), efêmero, dependência `google-cloud-firestore` e `settings.py` adiados para o Passo 2b; duas camadas de isolamento — `FIRESTORE_EMULATOR_HOST` como guard e project id `demo-*` como fail-safe.
+- Próximo passo: revisão do `deepseek-flash`; depois Passo 2b (`FirestorePromptRepository` + transação de unicidade + contract tests contra memória e emulador).

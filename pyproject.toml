@@ -42,3 +42,9 @@ files = ["src", "tests"]
 
 [tool.codespell]
 ignore-words-list = "erro,limite,meu,cliente,momento,nome,ser"
+
+[tool.pytest.ini_options]
+markers = [
+    "integration: exige o Firestore Emulator (FIRESTORE_EMULATOR_HOST) em execução",
+]
+addopts = "-m 'not integration'"
