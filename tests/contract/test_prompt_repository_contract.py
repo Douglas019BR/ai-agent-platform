@@ -5,7 +5,10 @@ from uuid import uuid4
 
 import pytest
 
-from ai_agent_platform.domain.errors import PromptNotFoundError
+from ai_agent_platform.domain.errors import (
+    DuplicatePromptNameError,
+    PromptNotFoundError,
+)
 from ai_agent_platform.domain.models.prompt import Prompt
 from ai_agent_platform.domain.protocols import PromptRepository
 from ai_agent_platform.firestore_emulator import (
@@ -126,3 +129,52 @@ def test_save_resurrects_deleted(
     repository.save(prompt.model_copy(update={"deleted_at": _FIXED_NOW}))
     assert repository.get(prompt.id).deleted_at is None
     assert [item.id for item in repository.list()] == [prompt.id]
+
+
+def test_save_rejects_duplicate_active_name(
+    make_repository: Callable[[], PromptRepository],
+) -> None:
+    repository = make_repository()
+    repository.save(_prompt("resumo"))
+    other = _prompt("resumo")
+    with pytest.raises(DuplicatePromptNameError):
+        repository.save(other)
+    with pytest.raises(PromptNotFoundError):
+        repository.get(other.id)
+
+
+def test_name_reusable_after_delete(
+    make_repository: Callable[[], PromptRepository],
+) -> None:
+    repository = make_repository()
+    first = _prompt("resumo")
+    repository.save(first)
+    repository.delete(first.id)
+    second = _prompt("resumo")
+    repository.save(second)
+    assert [item.id for item in repository.list()] == [second.id]
+
+
+def test_rename_releases_old_name(
+    make_repository: Callable[[], PromptRepository],
+) -> None:
+    repository = make_repository()
+    prompt = _prompt("antigo")
+    repository.save(prompt)
+    repository.save(prompt.model_copy(update={"name": "novo"}))
+    other = _prompt("antigo")
+    repository.save(other)
+    assert {item.id for item in repository.list()} == {prompt.id, other.id}
+
+
+def test_resurrect_rejects_if_name_taken(
+    make_repository: Callable[[], PromptRepository],
+) -> None:
+    repository = make_repository()
+    original = _prompt("resumo")
+    repository.save(original)
+    repository.save(_prompt("outro"))
+    repository.delete(original.id)
+    repository.save(_prompt("resumo"))
+    with pytest.raises(DuplicatePromptNameError):
+        repository.save(original.model_copy(update={"deleted_at": _FIXED_NOW}))

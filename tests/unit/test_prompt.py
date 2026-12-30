@@ -14,3 +14,8 @@ def test_prompt_starts_active() -> None:
 def test_prompt_rejects_blank_name() -> None:
     with pytest.raises(ValidationError):
         Prompt(id=uuid4(), name="", content="conteúdo sintético")
+
+
+def test_prompt_rejects_slash_in_name() -> None:
+    with pytest.raises(ValidationError):
+        Prompt(id=uuid4(), name="a/b", content="conteúdo sintético")

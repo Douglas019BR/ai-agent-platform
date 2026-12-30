@@ -63,7 +63,9 @@ Após um `DELETE` (soft delete), `deleted_at` passa a conter o Timestamp; o docu
 
 - O contract test já parametrizado por factory poderá receber uma factory do Firestore na Semana 3 sem alterar os testes de contrato.
 - `Prompt.id` é `UUID`; o repositório real converte para document id (`str(id)`).
-- **A unicidade de nome migra para o repositório** como invariante de persistência (operação transacional com documento-guarda em `prompt_names`), eliminando o `check-then-act` de `PromptService.create`. O rumo fica registrado aqui; o detalhe fino (formato do guard, como conciliar o guard com a regra já fixada de que nome de apagado é reutilizável, transação de 2 documentos) é decidido na implementação com o emulador à mão.
+- **A unicidade de nome é invariante de persistência**, imposta por `save` e `delete` transacionais com documento-guarda em `prompt_names/{nome}` (conteúdo `{prompt_id}`). Presença do guard ⇔ nome em uso por um ativo. `create` do `PromptService` deixou de fazer `list()` + comparação e apenas gera `uuid4()` e delega ao repositório.
+- **Ciclo de vida do guard:** `save` reivindica o nome (falha com `DuplicatePromptNameError` se tomado por outro id); no rename, libera o guard do nome antigo; `delete` (soft) remove o guard; `save` que ressuscita reivindica de novo (falha se o nome foi tomado enquanto apagado). Nome com `/` é rejeitado no modelo `Prompt` para não quebrar o path do documento.
+- **`Aborted` e idempotência:** `@firestore.transactional` reexecuta a transação em conflito (até 5 tentativas); `uuid4()` é gerado fora da transação e o corpo só lê/escreve Firestore, logo reexecuções são idempotentes. `Aborted` esgotado é mapeado para `RepositoryUnavailableError` (503). O teste de integração com 8 escritas concorrentes do mesmo nome confirma exatamente 1 vencedor e 7 `DuplicatePromptNameError`.
 - `list()` não promete ordem e não terá `order_by` nem índice composto nesta etapa.
 - `FIRESTORE_EMULATOR_HOST` ficará restrito ao ambiente local, sem credenciais reais no repositório.
 

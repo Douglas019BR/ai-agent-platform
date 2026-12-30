@@ -1,6 +1,5 @@
 from uuid import UUID, uuid4
 
-from ai_agent_platform.domain.errors import DuplicatePromptNameError
 from ai_agent_platform.domain.models.prompt import Prompt
 from ai_agent_platform.domain.protocols import PromptRepository
 
@@ -10,8 +9,6 @@ class PromptService:
         self._repository = repository
 
     def create(self, name: str, content: str) -> Prompt:
-        if any(prompt.name == name for prompt in self._repository.list()):
-            raise DuplicatePromptNameError(name)
         prompt = Prompt(id=uuid4(), name=name, content=content)
         self._repository.save(prompt)
         return prompt

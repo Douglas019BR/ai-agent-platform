@@ -7,7 +7,10 @@ import pytest
 from google.api_core import exceptions as api_exc
 from google.cloud import firestore
 
-from ai_agent_platform.domain.errors import PromptNotFoundError
+from ai_agent_platform.domain.errors import (
+    DuplicatePromptNameError,
+    PromptNotFoundError,
+)
 from ai_agent_platform.domain.models.prompt import Prompt
 from ai_agent_platform.errors import (
     PromptRepositoryError,
@@ -32,6 +35,7 @@ def _sdk_error(error_cls: type[Exception], message: str) -> Exception:
     ("error_cls", "expected"),
     [
         (api_exc.ServiceUnavailable, RepositoryUnavailableError),
+        (api_exc.Aborted, RepositoryUnavailableError),
         (api_exc.DeadlineExceeded, RepositoryTimeoutError),
         (api_exc.PermissionDenied, RepositoryPermissionError),
         (api_exc.InternalServerError, PromptRepositoryError),
@@ -57,6 +61,9 @@ class FakeSnapshot:
     def to_dict(self) -> dict[str, Any] | None:
         return self._data
 
+    def get(self, field: str) -> Any:
+        return (self._data or {}).get(field)
+
 
 class FakeDocument:
     def __init__(self, store: dict[str, dict[str, Any]], doc_id: str) -> None:
@@ -71,6 +78,9 @@ class FakeDocument:
 
     def update(self, data: dict[str, Any]) -> None:
         self._store[self._doc_id].update(data)
+
+    def delete(self) -> None:
+        self._store.pop(self._doc_id, None)
 
 
 class FakeQuery:
@@ -100,17 +110,40 @@ class FakeCollection:
         return FakeQuery(self._store, filter.field_path, filter.value)
 
 
+class FakeTransaction:
+    def get_all(self, doc_refs: list[FakeDocument]) -> list[FakeSnapshot]:
+        return [doc_ref.get() for doc_ref in doc_refs]
+
+    def set(self, doc_ref: FakeDocument, data: dict[str, Any]) -> None:
+        doc_ref.set(data)
+
+    def update(self, doc_ref: FakeDocument, data: dict[str, Any]) -> None:
+        doc_ref.update(data)
+
+    def delete(self, doc_ref: FakeDocument) -> None:
+        doc_ref.delete()
+
+
 class FakeClient:
     def __init__(self) -> None:
-        self._store: dict[str, dict[str, Any]] = {}
+        self._stores: dict[str, dict[str, dict[str, Any]]] = {}
 
     def collection(self, name: str) -> FakeCollection:
-        return FakeCollection(self._store)
+        return FakeCollection(self._stores.setdefault(name, {}))
+
+    def transaction(self) -> FakeTransaction:
+        return FakeTransaction()
+
+
+def _fake_runner(client: Any, body: Any, value: Any) -> None:
+    body(FakeTransaction(), value)
 
 
 def _repository() -> FirestorePromptRepository:
     return FirestorePromptRepository(
-        cast(firestore.Client, FakeClient()), clock=lambda: _FIXED_NOW
+        cast(firestore.Client, FakeClient()),
+        clock=lambda: _FIXED_NOW,
+        transaction_runner=_fake_runner,
     )
 
 
@@ -155,17 +188,32 @@ def test_save_resurrects_deleted() -> None:
     assert [item.id for item in repository.list()] == [prompt.id]
 
 
+def test_save_rejects_duplicate_active_name() -> None:
+    repository = _repository()
+    repository.save(Prompt(id=uuid4(), name="resumo", content="a"))
+    with pytest.raises(DuplicatePromptNameError):
+        repository.save(Prompt(id=uuid4(), name="resumo", content="b"))
+
+
 def test_infra_error_is_translated() -> None:
-    class BrokenDocument:
-        def set(self, data: dict[str, Any]) -> None:
+    class BrokenTransaction:
+        def get_all(self, doc_refs: list[FakeDocument]) -> list[FakeSnapshot]:
             raise _sdk_error(api_exc.ServiceUnavailable, "detalhe_do_sdk")
 
     class BrokenClient:
-        def collection(self, name: str) -> Any:
-            return type("C", (), {"document": lambda self, doc_id: BrokenDocument()})()
+        def collection(self, name: str) -> FakeCollection:
+            return FakeCollection({})
+
+        def transaction(self) -> BrokenTransaction:
+            return BrokenTransaction()
+
+    def broken_runner(client: Any, body: Any, value: Any) -> None:
+        body(BrokenTransaction(), value)
 
     repository = FirestorePromptRepository(
-        cast(firestore.Client, BrokenClient()), clock=lambda: _FIXED_NOW
+        cast(firestore.Client, BrokenClient()),
+        clock=lambda: _FIXED_NOW,
+        transaction_runner=broken_runner,
     )
     prompt = Prompt(id=UUID(int=1), name="a", content="b")
     with pytest.raises(RepositoryUnavailableError) as exc_info:
