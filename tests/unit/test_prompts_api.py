@@ -99,6 +99,11 @@ def test_delete_missing_returns_404() -> None:
 
 
 class FailingRepository(PromptRepository):
+    def update(self, prompt: Prompt) -> None:
+        raise RepositoryUnavailableError(
+            "Falha de comunicação com o armazenamento de prompts."
+        )
+
     def save(self, prompt: Prompt) -> None:
         raise RepositoryUnavailableError(
             "Falha de comunicação com o armazenamento de prompts."
@@ -143,3 +148,104 @@ def test_delete_twice_returns_404() -> None:
         response = client.delete(f"/prompts/{created['id']}")
     assert response.status_code == 404
     assert response.json()["error"]["type"] == "prompt_not_found"
+
+
+def test_update_prompt_returns_200() -> None:
+    with _client() as client:
+        created = client.post(
+            "/prompts", json={"name": "antigo", "content": "a"}
+        ).json()
+        response = client.put(
+            f"/prompts/{created['id']}", json={"name": "novo", "content": "b"}
+        )
+    assert response.status_code == 200
+    assert response.json() == {
+        "id": created["id"],
+        "name": "novo",
+        "content": "b",
+        "deleted_at": None,
+    }
+
+
+def test_update_missing_returns_404() -> None:
+    with _client() as client:
+        response = client.put(f"/prompts/{uuid4()}", json={"name": "x", "content": "y"})
+    assert response.status_code == 404
+    assert response.json()["error"]["type"] == "prompt_not_found"
+
+
+def test_update_deleted_returns_404() -> None:
+    with _client() as client:
+        created = client.post(
+            "/prompts", json={"name": "antigo", "content": "a"}
+        ).json()
+        client.delete(f"/prompts/{created['id']}")
+        response = client.put(
+            f"/prompts/{created['id']}", json={"name": "novo", "content": "b"}
+        )
+    assert response.status_code == 404
+    assert response.json()["error"]["type"] == "prompt_not_found"
+
+
+def test_update_duplicate_name_returns_409() -> None:
+    with _client() as client:
+        client.post("/prompts", json={"name": "resumo", "content": "a"})
+        second = client.post("/prompts", json={"name": "outro", "content": "b"}).json()
+        response = client.put(
+            f"/prompts/{second['id']}",
+            json={"name": "resumo", "content": "SEGREDO_CONTEUDO"},
+        )
+    assert response.status_code == 409
+    assert response.json()["error"]["type"] == "duplicate_prompt_name"
+    assert "SEGREDO_CONTEUDO" not in response.text
+
+
+def test_update_blank_returns_422_without_echo() -> None:
+    with _client() as client:
+        created = client.post(
+            "/prompts", json={"name": "antigo", "content": "a"}
+        ).json()
+        response = client.put(
+            f"/prompts/{created['id']}",
+            json={"name": " ", "content": "SEGREDO_CONTEUDO"},
+        )
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["name"]
+    assert "SEGREDO_CONTEUDO" not in response.text
+
+
+def test_update_slash_in_name_returns_422() -> None:
+    with _client() as client:
+        created = client.post(
+            "/prompts", json={"name": "antigo", "content": "a"}
+        ).json()
+        response = client.put(
+            f"/prompts/{created['id']}",
+            json={"name": "a/b", "content": "SEGREDO_CONTEUDO"},
+        )
+    assert response.status_code == 422
+    assert "SEGREDO_CONTEUDO" not in response.text
+
+
+def test_create_slash_in_name_returns_422() -> None:
+    with _client() as client:
+        response = client.post(
+            "/prompts", json={"name": "a/b", "content": "SEGREDO_CONTEUDO"}
+        )
+    assert response.status_code == 422
+    assert "SEGREDO_CONTEUDO" not in response.text
+
+
+def test_update_invalid_uuid_returns_422() -> None:
+    with _client() as client:
+        response = client.put("/prompts/nao-e-uuid", json={"name": "x", "content": "y"})
+    assert response.status_code == 422
+
+
+def test_update_repository_unavailable_returns_503() -> None:
+    app = create_app(FakeLLMProvider())
+    app.dependency_overrides[get_prompt_repository] = lambda: FailingRepository()
+    with TestClient(app) as client:
+        response = client.put(f"/prompts/{uuid4()}", json={"name": "x", "content": "y"})
+    assert response.status_code == 503
+    assert response.json()["error"]["type"] == "repository_unavailable"

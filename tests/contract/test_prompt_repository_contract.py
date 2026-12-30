@@ -178,3 +178,71 @@ def test_resurrect_rejects_if_name_taken(
     repository.save(_prompt("resumo"))
     with pytest.raises(DuplicatePromptNameError):
         repository.save(original.model_copy(update={"deleted_at": _FIXED_NOW}))
+
+
+def test_update_changes_name_and_content(
+    make_repository: Callable[[], PromptRepository],
+) -> None:
+    repository = make_repository()
+    prompt = _prompt("antigo")
+    repository.save(prompt)
+    repository.update(prompt.model_copy(update={"name": "novo", "content": "b"}))
+    stored = repository.get(prompt.id)
+    assert stored.name == "novo"
+    assert stored.content == "b"
+    assert stored.deleted_at is None
+
+
+def test_update_rename_releases_old_name(
+    make_repository: Callable[[], PromptRepository],
+) -> None:
+    repository = make_repository()
+    prompt = _prompt("antigo")
+    repository.save(prompt)
+    repository.update(prompt.model_copy(update={"name": "novo"}))
+    other = _prompt("antigo")
+    repository.save(other)
+    assert {item.id for item in repository.list()} == {prompt.id, other.id}
+
+
+def test_update_missing_raises(
+    make_repository: Callable[[], PromptRepository],
+) -> None:
+    repository = make_repository()
+    missing = _prompt()
+    with pytest.raises(PromptNotFoundError):
+        repository.update(missing)
+
+
+def test_update_deleted_raises(
+    make_repository: Callable[[], PromptRepository],
+) -> None:
+    repository = make_repository()
+    prompt = _prompt()
+    repository.save(prompt)
+    repository.delete(prompt.id)
+    with pytest.raises(PromptNotFoundError):
+        repository.update(prompt.model_copy(update={"name": "novo"}))
+
+
+def test_update_duplicate_name_raises(
+    make_repository: Callable[[], PromptRepository],
+) -> None:
+    repository = make_repository()
+    first = _prompt("resumo")
+    second = _prompt("outro")
+    repository.save(first)
+    repository.save(second)
+    with pytest.raises(DuplicatePromptNameError):
+        repository.update(second.model_copy(update={"name": "resumo"}))
+
+
+def test_update_same_name_only_content(
+    make_repository: Callable[[], PromptRepository],
+) -> None:
+    repository = make_repository()
+    prompt = _prompt("resumo")
+    repository.save(prompt)
+    repository.update(prompt.model_copy(update={"content": "novo conteúdo"}))
+    assert repository.get(prompt.id).content == "novo conteúdo"
+    assert len(repository.list()) == 1

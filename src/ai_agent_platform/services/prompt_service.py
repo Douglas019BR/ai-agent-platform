@@ -13,6 +13,11 @@ class PromptService:
         self._repository.save(prompt)
         return prompt
 
+    def update(self, prompt_id: UUID, name: str, content: str) -> Prompt:
+        prompt = Prompt(id=prompt_id, name=name, content=content)
+        self._repository.update(prompt)
+        return prompt
+
     def get(self, prompt_id: UUID) -> Prompt:
         return self._repository.get(prompt_id)
 

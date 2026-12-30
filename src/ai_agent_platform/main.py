@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from ai_agent_platform.domain.errors import (
     DuplicatePromptNameError,
@@ -163,6 +163,20 @@ def create_app(
         ]
         return JSONResponse(status_code=422, content={"detail": detail})
 
+    @app.exception_handler(ValidationError)
+    async def domain_validation_error_handler(
+        request: Request, exc: ValidationError
+    ) -> JSONResponse:
+        detail: list[dict[str, object]] = [
+            {
+                "loc": _safe_loc(error["loc"]),
+                "msg": error["msg"],
+                "type": error["type"],
+            }
+            for error in exc.errors()
+        ]
+        return JSONResponse(status_code=422, content={"detail": detail})
+
     @app.exception_handler(PromptNotFoundError)
     async def prompt_not_found_handler(
         request: Request, exc: PromptNotFoundError
@@ -222,6 +236,16 @@ def create_app(
         service: Annotated[PromptService, Depends(get_prompt_service)],
     ) -> PromptResponse:
         return _prompt_response(service.get(prompt_id))
+
+    @app.put("/prompts/{prompt_id}", response_model=PromptResponse)
+    def update_prompt(
+        prompt_id: UUID,
+        payload: PromptCreateRequest,
+        service: Annotated[PromptService, Depends(get_prompt_service)],
+    ) -> PromptResponse:
+        return _prompt_response(
+            service.update(prompt_id, payload.name, payload.content)
+        )
 
     @app.delete("/prompts/{prompt_id}", status_code=204)
     def delete_prompt(

@@ -80,11 +80,17 @@ class FirestorePromptRepository(PromptRepository):
             deleted_at=data.get("deleted_at"),
         )
 
-    def _save_body(self, transaction: Any, prompt: Prompt) -> None:
+    def _write_body(
+        self, transaction: Any, prompt: Prompt, *, require_active: bool
+    ) -> None:
         guard_ref = self._guards.document(prompt.name)
         prompt_ref = self._collection.document(str(prompt.id))
 
         guard, current = transaction.get_all([guard_ref, prompt_ref])
+        if require_active and (
+            not current.exists or current.get("deleted_at") is not None
+        ):
+            raise PromptNotFoundError(prompt.id)
         if guard.exists and guard.get("prompt_id") != str(prompt.id):
             raise DuplicatePromptNameError(prompt.name)
 
@@ -103,13 +109,25 @@ class FirestorePromptRepository(PromptRepository):
         if old_name and old_name != prompt.name:
             transaction.delete(self._guards.document(old_name))
 
-    def save(self, prompt: Prompt) -> None:
+    def _save_body(self, transaction: Any, prompt: Prompt) -> None:
+        self._write_body(transaction, prompt, require_active=False)
+
+    def _update_body(self, transaction: Any, prompt: Prompt) -> None:
+        self._write_body(transaction, prompt, require_active=True)
+
+    def _run_write(self, body: TransactionBody, prompt: Prompt) -> None:
         try:
-            self._run_transaction(self._save_body, prompt)
-        except (DuplicatePromptNameError, PromptRepositoryError):
+            self._run_transaction(body, prompt)
+        except (DuplicatePromptNameError, PromptNotFoundError, PromptRepositoryError):
             raise
         except Exception as exc:
             raise translate_repository_error(exc) from exc
+
+    def save(self, prompt: Prompt) -> None:
+        self._run_write(self._save_body, prompt)
+
+    def update(self, prompt: Prompt) -> None:
+        self._run_write(self._update_body, prompt)
 
     def get(self, prompt_id: UUID) -> Prompt:
         try:

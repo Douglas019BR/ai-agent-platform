@@ -93,6 +93,7 @@ Response (`200`):
 - `POST /prompts` → `201` com `{ "id", "name", "content", "deleted_at" }`.
 - `GET /prompts` → `200` com a lista de prompts ativos.
 - `GET /prompts/{id}` → `200`; um prompt apagado continua visível com `deleted_at` preenchido.
+- `PUT /prompts/{id}` → `200` com `{ "id", "name", "content", "deleted_at" }`; só altera prompts ativos (inexistente ou apagado → `404`, nome tomado por outro → `409`).
 - `DELETE /prompts/{id}` → `204` (soft delete; some da lista).
 
 Por padrão o `create_app` usa `InMemoryPromptRepository` (dados perdidos ao reiniciar). O `FirestorePromptRepository` já existe e é validado via testes de integração com o emulador, mas ainda não é o repositório padrão da aplicação.

@@ -195,6 +195,27 @@ def test_save_rejects_duplicate_active_name() -> None:
         repository.save(Prompt(id=uuid4(), name="resumo", content="b"))
 
 
+def test_update_requires_active_and_unique_name() -> None:
+    repository = _repository()
+    first = Prompt(id=uuid4(), name="resumo", content="a")
+    second = Prompt(id=uuid4(), name="outro", content="b")
+    repository.save(first)
+    repository.save(second)
+
+    repository.update(first.model_copy(update={"name": "novo", "content": "c"}))
+    assert repository.get(first.id).name == "novo"
+
+    with pytest.raises(DuplicatePromptNameError):
+        repository.update(second.model_copy(update={"name": "novo"}))
+
+    with pytest.raises(PromptNotFoundError):
+        repository.update(Prompt(id=uuid4(), name="livre", content="x"))
+
+    repository.delete(first.id)
+    with pytest.raises(PromptNotFoundError):
+        repository.update(first.model_copy(update={"name": "outro2"}))
+
+
 def test_infra_error_is_translated() -> None:
     class BrokenTransaction:
         def get_all(self, doc_refs: list[FakeDocument]) -> list[FakeSnapshot]:
