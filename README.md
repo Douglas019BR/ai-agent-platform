@@ -23,7 +23,7 @@ uv run python -m ai_agent_platform.demo_offline
 
 ## Executando com o provedor real (Gemini)
 
-Exige uma chave pessoal no ambiente. `.env.example` é apenas referência de nomes e valores fictícios; o projeto não carrega `.env` automaticamente.
+Exige uma chave pessoal no ambiente. `Settings` carrega `.env` automaticamente quando presente; `.env.example` é apenas referência de nomes e valores fictícios.
 
 ```sh
 export GOOGLE_API_KEY="sua-chave-pessoal"
@@ -33,11 +33,16 @@ uv run python -m ai_agent_platform.demo
 
 ## Subindo a API
 
-O provedor é escolhido no composition root: com `GOOGLE_API_KEY` definida, `serve.py` usa `GeminiProvider`; sem ela, usa `FakeLLMProvider`.
+O composition root (`container.py`) monta tudo a partir de `Settings` (`.env` ou variáveis de ambiente):
+
+- `LLM_PROVIDER=gemini` + `GOOGLE_API_KEY` → `GeminiProvider`; senão `FakeLLMProvider`.
+- `FIRESTORE_EMULATOR_HOST` definido → `FirestorePromptRepository` no emulador (`GOOGLE_CLOUD_PROJECT` deve começar com `demo-`); senão `InMemoryPromptRepository`.
 
 ```sh
 uv run python -m ai_agent_platform.serve
 ```
+
+Sem configuração, sobe em modo seguro (`fake` + memória). Para persistir no emulador, suba o Docker Compose e defina `FIRESTORE_EMULATOR_HOST=127.0.0.1:8080` com `GOOGLE_CLOUD_PROJECT=demo-ai-agent-platform` (o código recusa qualquer projeto não-`demo-*` e nunca lê credenciais de nuvem).
 
 ## Endpoints
 

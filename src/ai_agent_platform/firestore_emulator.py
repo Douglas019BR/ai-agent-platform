@@ -42,8 +42,11 @@ def resolve_project_id(project_id: str | None = None) -> str:
     return require_demo_project(chosen)
 
 
-def build_emulator_client(project_id: str | None = None) -> firestore.Client:
-    require_emulator_host()
+def build_emulator_client(
+    project_id: str | None = None, host: str | None = None
+) -> firestore.Client:
+    resolved_host = host or require_emulator_host()
+    os.environ[EMULATOR_HOST_ENV] = resolved_host
     return firestore.Client(project=resolve_project_id(project_id))
 
 
