@@ -1,3 +1,6 @@
+from typing import Any
+
+
 class ProviderError(Exception):
     pass
 
@@ -24,3 +27,25 @@ class ProviderConfigurationError(Exception):
 
 class ContractError(Exception):
     pass
+
+
+class PromptRepositoryError(Exception):
+    pass
+
+
+class RepositoryUnavailableError(PromptRepositoryError):
+    pass
+
+
+class RepositoryTimeoutError(PromptRepositoryError):
+    pass
+
+
+class RepositoryPermissionError(PromptRepositoryError):
+    pass
+
+
+class PromptInputValidationError(Exception):
+    def __init__(self, errors: list[dict[str, Any]]) -> None:
+        super().__init__("Entrada inválida.")
+        self.errors = errors

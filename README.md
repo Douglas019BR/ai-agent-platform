@@ -23,7 +23,7 @@ uv run python -m ai_agent_platform.demo_offline
 
 ## Executando com o provedor real (Gemini)
 
-Exige uma chave pessoal no ambiente. `.env.example` é apenas referência de nomes e valores fictícios; o projeto não carrega `.env` automaticamente.
+Exige uma chave pessoal no ambiente. Ao inicializar a API, `Settings` carrega `.env` automaticamente quando presente; o comando `demo` abaixo lê `GEMINI_MODEL` de `os.environ` e não carrega `.env`. `.env.example` é apenas referência de nomes e valores fictícios.
 
 ```sh
 export GOOGLE_API_KEY="sua-chave-pessoal"
@@ -33,11 +33,16 @@ uv run python -m ai_agent_platform.demo
 
 ## Subindo a API
 
-O provedor é escolhido no composition root: com `GOOGLE_API_KEY` definida, `serve.py` usa `GeminiProvider`; sem ela, usa `FakeLLMProvider`.
+O composition root (`container.py`) monta tudo a partir de `Settings` (`.env` ou variáveis de ambiente):
+
+- `LLM_PROVIDER=gemini` + `GOOGLE_API_KEY` → `GeminiProvider`; senão `FakeLLMProvider`.
+- `FIRESTORE_EMULATOR_HOST` definido → `FirestorePromptRepository` no emulador (`GOOGLE_CLOUD_PROJECT` deve começar com `demo-`); senão `InMemoryPromptRepository`.
 
 ```sh
 uv run python -m ai_agent_platform.serve
 ```
+
+Sem configuração, sobe em modo seguro (`fake` + memória). Para persistir no emulador, suba o Docker Compose e defina `FIRESTORE_EMULATOR_HOST=127.0.0.1:8080` com `GOOGLE_CLOUD_PROJECT=demo-ai-agent-platform` (o código recusa qualquer projeto não-`demo-*` e nunca lê credenciais de nuvem).
 
 ## Endpoints
 
@@ -88,14 +93,15 @@ Response (`200`):
 { "label": "bug" }
 ```
 
-### `/prompts` (somente em memória)
+### `/prompts`
 
 - `POST /prompts` → `201` com `{ "id", "name", "content", "deleted_at" }`.
 - `GET /prompts` → `200` com a lista de prompts ativos.
 - `GET /prompts/{id}` → `200`; um prompt apagado continua visível com `deleted_at` preenchido.
+- `PUT /prompts/{id}` → `200` com `{ "id", "name", "content", "deleted_at" }`; só altera prompts ativos (inexistente ou apagado → `404`, nome tomado por outro → `409`).
 - `DELETE /prompts/{id}` → `204` (soft delete; some da lista).
 
-O repositório é em memória: os dados são perdidos ao reiniciar o processo. Firestore entra apenas na Semana 3.
+Por padrão o `create_app` usa `InMemoryPromptRepository` (dados perdidos ao reiniciar). O `FirestorePromptRepository` já existe e é validado via testes de integração com o emulador, mas ainda não é o repositório padrão da aplicação.
 
 ## Tabela de erros
 
@@ -108,8 +114,11 @@ O repositório é em memória: os dados são perdidos ao reiniciar o processo. F
 | 502 | `authentication` | Falha de autenticação com o provedor |
 | 502 | `provider_error` | Erro não classificado do provedor (inclusive resposta vazia) |
 | 502 | `contract_error` | Structured output não atende ao contrato |
+| 502 | `repository_error` / `repository_permission` | Falha genérica ou permissão negada no armazenamento de prompts |
 | 503 | `unavailable` | Provedor indisponível (5xx) |
+| 503 | `repository_unavailable` | Armazenamento de prompts indisponível |
 | 504 | `timeout` | Tempo limite da requisição excedido |
+| 504 | `repository_timeout` | Tempo limite no armazenamento de prompts |
 
 Corpo de erro (provider/contrato):
 
@@ -135,7 +144,7 @@ Nenhum corpo de erro expõe prompt, texto enviado, saída do modelo ou `GOOGLE_A
 - Sem cancelamento cooperativo: o timeout cobre o caso síncrono; o cancelamento de tarefa assíncrona fica para a Semana 2+.
 - Structured output usa `generate_structured` com `response_schema` nativo no `GeminiProvider`. O schema enviado ao Gemini não usa `extra="forbid"` (a API Developer rejeita `additionalProperties`); chaves extras vindas do modelo são ignoradas, enquanto campos obrigatórios, tipos e datas continuam validados por `parse_structured`. O caminho real está sendo validado com chave pessoal. `/chat` continua textual.
 - Extração dinâmica aceita apenas os tipos escalares listados acima, no máximo 3 campos; listas e objetos aninhados ficam de fora.
-- Provedor real **não validado**: `GOOGLE_API_KEY` não definida e o modelo gratuito da conta segue sem confirmação. Tudo foi testado offline com fakes.
+- Provedor Gemini validado com chave pessoal e `gemini-3.5-flash-lite`; `/chat`, `/extract` e `/classify` responderam em chamada real. Armazenamento de prompts ainda é **somente em memória** por padrão (os dados somem ao reiniciar); o `FirestorePromptRepository` já existe e é exercitado via testes de integração com o emulador, mas ainda não é o repositório padrão do `create_app`.
 
 ## Testes
 
@@ -150,3 +159,14 @@ uv run python scripts/secret_scan.py
 O workflow `.github/workflows/ci.yml` executa exatamente esses comandos e falha se o scan de segredos encontrar um padrão proibido.
 
 Nenhum teste faz chamada real ao provedor.
+
+### Testes de integração (Firestore Emulator)
+
+```sh
+docker-compose -f docker-compose.yaml up -d
+FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 GOOGLE_CLOUD_PROJECT=demo-ai-agent-platform \
+  uv run pytest -m integration -o addopts="" -q
+docker-compose -f docker-compose.yaml down
+```
+
+Os testes de integração são desselecionados do `pytest -q` padrão (o CI não tem emulador). O código recusa subir sem `FIRESTORE_EMULATOR_HOST` e sem project id `demo-*`, impedindo contato com o Firestore real. Nenhuma credencial de nuvem é necessária.

@@ -14,11 +14,16 @@ from ai_agent_platform.domain.models.prompt import Prompt
 from ai_agent_platform.domain.protocols import PromptRepository
 from ai_agent_platform.errors import (
     ContractError,
+    PromptInputValidationError,
+    PromptRepositoryError,
     ProviderAuthenticationError,
     ProviderError,
     ProviderRateLimitError,
     ProviderTimeoutError,
     ProviderUnavailableError,
+    RepositoryPermissionError,
+    RepositoryTimeoutError,
+    RepositoryUnavailableError,
 )
 from ai_agent_platform.providers.protocols import LLMProvider
 from ai_agent_platform.repositories.memory_prompt_repository import (
@@ -92,6 +97,16 @@ def get_extraction_service(
     return ExtractionService(llm)
 
 
+def _repository_error_type(exc: PromptRepositoryError) -> tuple[int, str]:
+    if isinstance(exc, RepositoryUnavailableError):
+        return 503, "repository_unavailable"
+    if isinstance(exc, RepositoryTimeoutError):
+        return 504, "repository_timeout"
+    if isinstance(exc, RepositoryPermissionError):
+        return 502, "repository_permission"
+    return 502, "repository_error"
+
+
 def _error_type(exc: ProviderError) -> tuple[int, str]:
     if isinstance(exc, ProviderRateLimitError):
         return 429, "rate_limit"
@@ -127,6 +142,14 @@ def create_app(
         body = ErrorResponse(error=ErrorBody(type="contract_error", message=str(exc)))
         return JSONResponse(status_code=502, content=body.model_dump())
 
+    @app.exception_handler(PromptRepositoryError)
+    async def repository_error_handler(
+        request: Request, exc: PromptRepositoryError
+    ) -> JSONResponse:
+        status_code, error_type = _repository_error_type(exc)
+        body = ErrorResponse(error=ErrorBody(type=error_type, message=str(exc)))
+        return JSONResponse(status_code=status_code, content=body.model_dump())
+
     @app.exception_handler(RequestValidationError)
     async def validation_error_handler(
         request: Request, exc: RequestValidationError
@@ -138,6 +161,20 @@ def create_app(
                 "type": error["type"],
             }
             for error in exc.errors()
+        ]
+        return JSONResponse(status_code=422, content={"detail": detail})
+
+    @app.exception_handler(PromptInputValidationError)
+    async def prompt_input_validation_error_handler(
+        request: Request, exc: PromptInputValidationError
+    ) -> JSONResponse:
+        detail: list[dict[str, object]] = [
+            {
+                "loc": _safe_loc(error["loc"]),
+                "msg": error["msg"],
+                "type": error["type"],
+            }
+            for error in exc.errors
         ]
         return JSONResponse(status_code=422, content={"detail": detail})
 
@@ -200,6 +237,16 @@ def create_app(
         service: Annotated[PromptService, Depends(get_prompt_service)],
     ) -> PromptResponse:
         return _prompt_response(service.get(prompt_id))
+
+    @app.put("/prompts/{prompt_id}", response_model=PromptResponse)
+    def update_prompt(
+        prompt_id: UUID,
+        payload: PromptCreateRequest,
+        service: Annotated[PromptService, Depends(get_prompt_service)],
+    ) -> PromptResponse:
+        return _prompt_response(
+            service.update(prompt_id, payload.name, payload.content)
+        )
 
     @app.delete("/prompts/{prompt_id}", status_code=204)
     def delete_prompt(

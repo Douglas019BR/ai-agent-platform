@@ -1,25 +1,12 @@
-import os
-
 import uvicorn
 from fastapi import FastAPI
 
-from ai_agent_platform.main import create_app
-from ai_agent_platform.providers.fake_llm_provider import FakeLLMProvider
-from ai_agent_platform.providers.gemini import GeminiProvider
-from ai_agent_platform.providers.protocols import LLMProvider
+from ai_agent_platform.container import create_app_from_settings
+from ai_agent_platform.settings import Settings
 
 
 def build_app() -> FastAPI:
-    api_key = os.environ.get("GOOGLE_API_KEY")
-    provider: LLMProvider
-    if api_key:
-        provider = GeminiProvider(
-            model=os.environ.get("GEMINI_MODEL", "gemini-3.6-flash"),
-            api_key=api_key,
-        )
-    else:
-        provider = FakeLLMProvider()
-    return create_app(provider)
+    return create_app_from_settings(Settings())
 
 
 app = build_app()

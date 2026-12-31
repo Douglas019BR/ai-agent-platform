@@ -72,3 +72,41 @@ def test_list_excludes_deleted() -> None:
 def test_delete_missing_raises() -> None:
     with pytest.raises(PromptNotFoundError):
         _service().delete(uuid4())
+
+
+def test_update_returns_updated_prompt() -> None:
+    service = _service()
+    prompt = service.create("antigo", "a")
+    updated = service.update(prompt.id, "novo", "b")
+    assert updated.name == "novo"
+    assert updated.content == "b"
+    assert service.get(prompt.id) == updated
+
+
+def test_update_missing_raises() -> None:
+    with pytest.raises(PromptNotFoundError):
+        _service().update(uuid4(), "x", "y")
+
+
+def test_update_deleted_raises() -> None:
+    service = _service()
+    prompt = service.create("antigo", "a")
+    service.delete(prompt.id)
+    with pytest.raises(PromptNotFoundError):
+        service.update(prompt.id, "novo", "b")
+
+
+def test_update_duplicate_name_raises() -> None:
+    service = _service()
+    first = service.create("resumo", "a")
+    second = service.create("outro", "b")
+    with pytest.raises(DuplicatePromptNameError):
+        service.update(second.id, first.name, "c")
+
+
+def test_delete_twice_raises() -> None:
+    service = _service()
+    prompt = service.create("resumo", "a")
+    service.delete(prompt.id)
+    with pytest.raises(PromptNotFoundError):
+        service.delete(prompt.id)
