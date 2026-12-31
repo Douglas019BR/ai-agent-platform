@@ -41,7 +41,9 @@ def _default_transaction_runner(
 
 
 def translate_repository_error(exc: Exception) -> PromptRepositoryError:
-    if isinstance(exc, (api_exc.ServiceUnavailable, api_exc.Aborted)):
+    if isinstance(exc, (api_exc.ServiceUnavailable, api_exc.Aborted)) or (
+        isinstance(exc, ValueError) and isinstance(exc.__cause__, api_exc.Aborted)
+    ):
         return RepositoryUnavailableError(
             "Falha de comunicação com o armazenamento de prompts."
         )
@@ -86,7 +88,10 @@ class FirestorePromptRepository(PromptRepository):
         guard_ref = self._guards.document(prompt.name)
         prompt_ref = self._collection.document(str(prompt.id))
 
-        guard, current = transaction.get_all([guard_ref, prompt_ref])
+        snapshots = transaction.get_all([guard_ref, prompt_ref])
+        by_path = {snapshot.reference.path: snapshot for snapshot in snapshots}
+        guard = by_path[guard_ref.path]
+        current = by_path[prompt_ref.path]
         if require_active and (
             not current.exists or current.get("deleted_at") is not None
         ):
@@ -95,6 +100,16 @@ class FirestorePromptRepository(PromptRepository):
             raise DuplicatePromptNameError(prompt.name)
 
         old_name = current.get("name") if current.exists else None
+        old_guard_ref = (
+            self._guards.document(old_name)
+            if old_name and old_name != prompt.name
+            else None
+        )
+        old_guard = (
+            next(transaction.get_all([old_guard_ref]))
+            if old_guard_ref is not None
+            else None
+        )
 
         transaction.set(
             prompt_ref,
@@ -106,8 +121,13 @@ class FirestorePromptRepository(PromptRepository):
         )
         transaction.set(guard_ref, {"prompt_id": str(prompt.id)})
 
-        if old_name and old_name != prompt.name:
-            transaction.delete(self._guards.document(old_name))
+        if (
+            old_guard_ref is not None
+            and old_guard is not None
+            and old_guard.exists
+            and old_guard.get("prompt_id") == str(prompt.id)
+        ):
+            transaction.delete(old_guard_ref)
 
     def _save_body(self, transaction: Any, prompt: Prompt) -> None:
         self._write_body(transaction, prompt, require_active=False)
@@ -132,11 +152,13 @@ class FirestorePromptRepository(PromptRepository):
     def get(self, prompt_id: UUID) -> Prompt:
         try:
             snapshot = self._collection.document(str(prompt_id)).get()
+            if not snapshot.exists:
+                raise PromptNotFoundError(prompt_id)
+            return self._to_prompt(prompt_id, snapshot.to_dict() or {})
+        except PromptNotFoundError:
+            raise
         except Exception as exc:
             raise translate_repository_error(exc) from exc
-        if not snapshot.exists:
-            raise PromptNotFoundError(prompt_id)
-        return self._to_prompt(prompt_id, snapshot.to_dict() or {})
 
     def list(self) -> list[Prompt]:
         try:

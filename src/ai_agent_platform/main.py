@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
 
 from ai_agent_platform.domain.errors import (
     DuplicatePromptNameError,
@@ -14,6 +14,7 @@ from ai_agent_platform.domain.models.prompt import Prompt
 from ai_agent_platform.domain.protocols import PromptRepository
 from ai_agent_platform.errors import (
     ContractError,
+    PromptInputValidationError,
     PromptRepositoryError,
     ProviderAuthenticationError,
     ProviderError,
@@ -163,9 +164,9 @@ def create_app(
         ]
         return JSONResponse(status_code=422, content={"detail": detail})
 
-    @app.exception_handler(ValidationError)
-    async def domain_validation_error_handler(
-        request: Request, exc: ValidationError
+    @app.exception_handler(PromptInputValidationError)
+    async def prompt_input_validation_error_handler(
+        request: Request, exc: PromptInputValidationError
     ) -> JSONResponse:
         detail: list[dict[str, object]] = [
             {
@@ -173,7 +174,7 @@ def create_app(
                 "msg": error["msg"],
                 "type": error["type"],
             }
-            for error in exc.errors()
+            for error in exc.errors
         ]
         return JSONResponse(status_code=422, content={"detail": detail})
 

@@ -180,6 +180,20 @@ def test_resurrect_rejects_if_name_taken(
         repository.save(original.model_copy(update={"deleted_at": _FIXED_NOW}))
 
 
+def test_resurrection_does_not_delete_another_active_prompt_guard(
+    make_repository: Callable[[], PromptRepository],
+) -> None:
+    repository = make_repository()
+    first = _prompt("x")
+    repository.save(first)
+    repository.delete(first.id)
+    second = _prompt("x")
+    repository.save(second)
+    repository.save(first.model_copy(update={"name": "y", "deleted_at": _FIXED_NOW}))
+    with pytest.raises(DuplicatePromptNameError):
+        repository.save(_prompt("x"))
+
+
 def test_update_changes_name_and_content(
     make_repository: Callable[[], PromptRepository],
 ) -> None:

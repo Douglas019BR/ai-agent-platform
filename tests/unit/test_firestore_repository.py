@@ -49,9 +49,17 @@ def test_translate_repository_error(
     assert "detalhe_do_sdk" not in str(translated)
 
 
+class FakeReference:
+    def __init__(self, path: str) -> None:
+        self.path = path
+
+
 class FakeSnapshot:
-    def __init__(self, doc_id: str, data: dict[str, Any] | None) -> None:
+    def __init__(
+        self, doc_id: str, data: dict[str, Any] | None, path: str = ""
+    ) -> None:
         self.id = doc_id
+        self.reference = FakeReference(path or doc_id)
         self._data = data
 
     @property
@@ -66,15 +74,18 @@ class FakeSnapshot:
 
 
 class FakeDocument:
-    def __init__(self, store: dict[str, dict[str, Any]], doc_id: str) -> None:
+    def __init__(
+        self, store: dict[str, dict[str, Any]], doc_id: str, path: str = ""
+    ) -> None:
         self._store = store
         self._doc_id = doc_id
+        self.path = path or doc_id
 
     def set(self, data: dict[str, Any]) -> None:
         self._store[self._doc_id] = dict(data)
 
     def get(self) -> FakeSnapshot:
-        return FakeSnapshot(self._doc_id, self._store.get(self._doc_id))
+        return FakeSnapshot(self._doc_id, self._store.get(self._doc_id), self.path)
 
     def update(self, data: dict[str, Any]) -> None:
         self._store[self._doc_id].update(data)
@@ -100,19 +111,25 @@ class FakeQuery:
 
 
 class FakeCollection:
-    def __init__(self, store: dict[str, dict[str, Any]]) -> None:
+    def __init__(self, store: dict[str, dict[str, Any]], name: str = "") -> None:
         self._store = store
+        self._name = name
 
     def document(self, doc_id: str) -> FakeDocument:
-        return FakeDocument(self._store, doc_id)
+        path = f"{self._name}/{doc_id}" if self._name else doc_id
+        return FakeDocument(self._store, doc_id, path)
 
     def where(self, filter: Any) -> FakeQuery:
         return FakeQuery(self._store, filter.field_path, filter.value)
 
 
 class FakeTransaction:
-    def get_all(self, doc_refs: list[FakeDocument]) -> list[FakeSnapshot]:
-        return [doc_ref.get() for doc_ref in doc_refs]
+    def __init__(self, reverse_get_all: bool = False) -> None:
+        self._reverse_get_all = reverse_get_all
+
+    def get_all(self, doc_refs: list[FakeDocument]) -> Iterator[FakeSnapshot]:
+        snapshots = [doc_ref.get() for doc_ref in doc_refs]
+        return iter(snapshots[::-1] if self._reverse_get_all else snapshots)
 
     def set(self, doc_ref: FakeDocument, data: dict[str, Any]) -> None:
         doc_ref.set(data)
@@ -125,23 +142,24 @@ class FakeTransaction:
 
 
 class FakeClient:
-    def __init__(self) -> None:
+    def __init__(self, reverse_get_all: bool = False) -> None:
         self._stores: dict[str, dict[str, dict[str, Any]]] = {}
+        self._reverse_get_all = reverse_get_all
 
     def collection(self, name: str) -> FakeCollection:
-        return FakeCollection(self._stores.setdefault(name, {}))
+        return FakeCollection(self._stores.setdefault(name, {}), name)
 
     def transaction(self) -> FakeTransaction:
-        return FakeTransaction()
+        return FakeTransaction(self._reverse_get_all)
 
 
 def _fake_runner(client: Any, body: Any, value: Any) -> None:
-    body(FakeTransaction(), value)
+    body(client.transaction(), value)
 
 
-def _repository() -> FirestorePromptRepository:
+def _repository(*, reverse_get_all: bool = False) -> FirestorePromptRepository:
     return FirestorePromptRepository(
-        cast(firestore.Client, FakeClient()),
+        cast(firestore.Client, FakeClient(reverse_get_all)),
         clock=lambda: _FIXED_NOW,
         transaction_runner=_fake_runner,
     )
@@ -214,6 +232,42 @@ def test_update_requires_active_and_unique_name() -> None:
     repository.delete(first.id)
     with pytest.raises(PromptNotFoundError):
         repository.update(first.model_copy(update={"name": "outro2"}))
+
+
+def test_rename_succeeds_when_snapshots_are_reversed() -> None:
+    repository = _repository(reverse_get_all=True)
+    prompt = Prompt(id=uuid4(), name="antigo", content="a")
+    repository.save(prompt)
+    repository.update(prompt.model_copy(update={"name": "novo"}))
+    assert repository.get(prompt.id).name == "novo"
+
+
+def test_resurrection_does_not_delete_another_active_prompt_guard() -> None:
+    repository = _repository()
+    first = Prompt(id=uuid4(), name="x", content="a")
+    repository.save(first)
+    repository.delete(first.id)
+    second = Prompt(id=uuid4(), name="x", content="b")
+    repository.save(second)
+    repository.save(first.model_copy(update={"name": "y", "deleted_at": _FIXED_NOW}))
+    with pytest.raises(DuplicatePromptNameError):
+        repository.save(Prompt(id=uuid4(), name="x", content="c"))
+
+
+def test_retry_exhaustion_value_error_with_aborted_cause_is_unavailable() -> None:
+    cause = _sdk_error(api_exc.Aborted, "detalhe_do_sdk")
+    try:
+        raise ValueError("exceeded") from cause
+    except ValueError as exc:
+        translated = translate_repository_error(exc)
+    assert isinstance(translated, RepositoryUnavailableError)
+    assert "detalhe_do_sdk" not in str(translated)
+
+
+def test_unrelated_value_error_is_generic_repository_error() -> None:
+    translated = translate_repository_error(ValueError("detalhe_do_sdk"))
+    assert type(translated) is PromptRepositoryError
+    assert "detalhe_do_sdk" not in str(translated)
 
 
 def test_infra_error_is_translated() -> None:

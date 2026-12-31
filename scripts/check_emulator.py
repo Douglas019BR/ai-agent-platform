@@ -22,6 +22,9 @@ def main() -> int:
     except OSError as exc:
         print(f"ERRO: emulador inacessível em {host_port}: {exc}")
         return 1
+    if status != 200:
+        print(f"ERRO: emulador em {host_port} retornou HTTP {status}")
+        return 1
     print(f"OK: Firestore Emulator respondendo em {host_port} (HTTP {status})")
     return 0
 

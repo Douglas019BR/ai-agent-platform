@@ -23,7 +23,7 @@ uv run python -m ai_agent_platform.demo_offline
 
 ## Executando com o provedor real (Gemini)
 
-Exige uma chave pessoal no ambiente. `Settings` carrega `.env` automaticamente quando presente; `.env.example` é apenas referência de nomes e valores fictícios.
+Exige uma chave pessoal no ambiente. Ao inicializar a API, `Settings` carrega `.env` automaticamente quando presente; o comando `demo` abaixo lê `GEMINI_MODEL` de `os.environ` e não carrega `.env`. `.env.example` é apenas referência de nomes e valores fictícios.
 
 ```sh
 export GOOGLE_API_KEY="sua-chave-pessoal"

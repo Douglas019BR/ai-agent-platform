@@ -1,5 +1,6 @@
 from uuid import uuid4
 
+import pytest
 from fastapi.testclient import TestClient
 
 from ai_agent_platform.domain.models.prompt import Prompt
@@ -227,13 +228,60 @@ def test_update_slash_in_name_returns_422() -> None:
     assert "SEGREDO_CONTEUDO" not in response.text
 
 
-def test_create_slash_in_name_returns_422() -> None:
+@pytest.mark.parametrize("name", ["a/b", ".", "..", "__reservado__", "é" * 751])
+def test_create_firestore_invalid_name_returns_422(name: str) -> None:
     with _client() as client:
         response = client.post(
-            "/prompts", json={"name": "a/b", "content": "SEGREDO_CONTEUDO"}
+            "/prompts", json={"name": name, "content": "SEGREDO_CONTEUDO"}
         )
     assert response.status_code == 422
     assert "SEGREDO_CONTEUDO" not in response.text
+
+
+@pytest.mark.parametrize("name", ["a/b", ".", "..", "__reservado__", "é" * 751])
+def test_update_firestore_invalid_name_returns_422(name: str) -> None:
+    with _client() as client:
+        created = client.post(
+            "/prompts", json={"name": "antigo", "content": "a"}
+        ).json()
+        response = client.put(
+            f"/prompts/{created['id']}",
+            json={"name": name, "content": "SEGREDO_CONTEUDO"},
+        )
+    assert response.status_code == 422
+    assert "SEGREDO_CONTEUDO" not in response.text
+
+
+def test_corrupt_stored_prompt_returns_repository_error_not_422() -> None:
+    class CorruptSnapshot:
+        exists = True
+
+        def to_dict(self) -> dict[str, object]:
+            return {"name": "x", "content": None}
+
+    class CorruptDocument:
+        def get(self) -> CorruptSnapshot:
+            return CorruptSnapshot()
+
+    class CorruptCollection:
+        def document(self, doc_id: str) -> CorruptDocument:
+            return CorruptDocument()
+
+    class CorruptClient:
+        def collection(self, name: str) -> CorruptCollection:
+            return CorruptCollection()
+
+    from ai_agent_platform.repositories.firestore_prompt_repository import (
+        FirestorePromptRepository,
+    )
+
+    repository = FirestorePromptRepository(CorruptClient())  # type: ignore[arg-type]
+    app = create_app(FakeLLMProvider())
+    app.dependency_overrides[get_prompt_repository] = lambda: repository
+    with TestClient(app, raise_server_exceptions=False) as client_http:
+        response = client_http.get(f"/prompts/{uuid4()}")
+    assert response.status_code == 502
+    assert response.json()["error"]["type"] == "repository_error"
 
 
 def test_update_invalid_uuid_returns_422() -> None:

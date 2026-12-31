@@ -1,13 +1,18 @@
+from typing import Any
+
 import pytest
 
+from ai_agent_platform import container
 from ai_agent_platform.container import (
     build_llm_provider,
     build_prompt_repository,
     create_app_from_settings,
 )
-from ai_agent_platform.firestore_emulator import InvalidEmulatorProjectError
 from ai_agent_platform.providers.fake_llm_provider import FakeLLMProvider
 from ai_agent_platform.providers.gemini import GeminiProvider
+from ai_agent_platform.repositories.firestore_prompt_repository import (
+    FirestorePromptRepository,
+)
 from ai_agent_platform.repositories.memory_prompt_repository import (
     InMemoryPromptRepository,
 )
@@ -52,13 +57,30 @@ def test_build_prompt_repository_defaults_to_memory() -> None:
     assert isinstance(build_prompt_repository(Settings()), InMemoryPromptRepository)
 
 
-def test_build_prompt_repository_rejects_real_project(
+def test_build_prompt_repository_uses_emulator_client(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("FIRESTORE_EMULATOR_HOST", "127.0.0.1:8080")
-    monkeypatch.setenv("GOOGLE_CLOUD_PROJECT", "projeto-real")
-    with pytest.raises(InvalidEmulatorProjectError):
-        build_prompt_repository(Settings())
+    settings = Settings.model_construct(
+        firestore_emulator_host="127.0.0.1:8080",
+        google_cloud_project="demo-ai-agent-platform",
+    )
+    calls: list[tuple[Any, ...]] = []
+
+    class StubClient:
+        def collection(self, name: str) -> Any:
+            return None
+
+    def stub_client(**kwargs: Any) -> StubClient:
+        calls.append(tuple(kwargs.items()))
+        return StubClient()
+
+    monkeypatch.setattr(container, "build_emulator_client", stub_client)
+    repository = build_prompt_repository(settings)
+    assert isinstance(repository, FirestorePromptRepository)
+    assert dict(calls[0]) == {
+        "project_id": "demo-ai-agent-platform",
+        "host": "127.0.0.1:8080",
+    }
 
 
 def test_create_app_from_settings_is_offline() -> None:

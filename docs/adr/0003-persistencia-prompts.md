@@ -10,7 +10,7 @@ A Semana 2 entregou `PromptRepository` (Protocol), `InMemoryPromptRepository`, `
 
 ## Decisão
 
-Nesta semana o repositório usa **somente** `InMemoryPromptRepository`. A implementação real `FirestorePromptRepository` entra na **Semana 3**, com emulador local. Esta ADR registra o desenho e a comparação; nenhum SDK de nuvem é adicionado no Dia 1.
+Desenho original (Dia 1): o repositório usava somente `InMemoryPromptRepository`, sem SDK de nuvem, e `FirestorePromptRepository` entraria na Semana 3 com emulador local. Estado atual (fim da Semana 3): `build_prompt_repository` em `src/ai_agent_platform/container.py` seleciona `FirestorePromptRepository` quando `FIRESTORE_EMULATOR_HOST` está configurado (com projeto `demo-*`), mantendo `InMemoryPromptRepository` como padrão e alternativa sem emulador.
 
 ## Modelo de dados proposto
 
@@ -49,11 +49,11 @@ Após um `DELETE` (soft delete), `deleted_at` passa a conter o Timestamp; o docu
 
 | Critério | Firestore | DynamoDB | Cosmos DB |
 |---|---|---|---|
-| Modelo de dados | collection/document (JSON até 1 MiB); sem JOIN; modelagem por consulta | table/item; um item por partição; modelagem por access patterns | container/item (JSON); particionado por partition key |
+| Modelo de dados | collection/document (JSON até 1 MiB); sem JOIN; modelagem por consulta | table/item; vários itens por partição (itens com a mesma partition key coexistem quando as sort keys diferem); modelagem por access patterns | container/item (JSON); particionado por partition key |
 | Chave/partição | document id + collection group; o próprio id é a chave | `PartitionKey` obrigatória + `SortKey` opcional | `PartitionKey` obrigatória; `UniqueKeys` adicionais |
-| Unicidade de campo | **não tem `UNIQUE`** ⇒ documento-guarda + `create()` transacional | `ConditionExpression` (`attribute_not_exists`) | **unique keys nativo** (diferencial) |
+| Unicidade de campo | **não tem `UNIQUE`** ⇒ documento-guarda; a transação lê o guard, verifica o proprietário e usa `transaction.set()` | `ConditionExpression` (`attribute_not_exists`) | **unique keys nativo** (diferencial), mas impostos somente dentro da mesma partição lógica: prompts distribuídos por ID em partições distintas podem repetir nome |
 | Consistência | forte por documento; queries eventuais (forte em transações) | eventual; leitura forte opcional; `TransactWriteItems` serializável | 5 níveis configuráveis por request |
-| Transações | serializáveis; podem ser re-executadas (função idempotente, sem side effect) | `TransactWriteItems` (até 25 itens) | multi-item, snapshot isolation |
+| Transações | serializáveis; podem ser re-executadas (função idempotente, sem side effect) | `TransactWriteItems` (até 100 ações) | multi-item, snapshot isolation |
 | Custo de leitura | **por documento lido/escrito** ⇒ `list()` sem limite é risco; leitura por id é 1 unidade | por RCU/WCU (provisionado ou on-demand); `Scan` cobra a mesa inteira | por RU/s; query entre partições custa mais |
 | Emulação local | Firestore Emulator (Java/Firebase CLI/Docker) | DynamoDB Local (Docker/JAR) | Cosmos Emulator (Linux) |
 | SDK | `google-cloud-firestore` (sync `Client` / async `AsyncClient`) | `boto3` | `azure-cosmos` |

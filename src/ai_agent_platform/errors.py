@@ -1,3 +1,6 @@
+from typing import Any
+
+
 class ProviderError(Exception):
     pass
 
@@ -40,3 +43,9 @@ class RepositoryTimeoutError(PromptRepositoryError):
 
 class RepositoryPermissionError(PromptRepositoryError):
     pass
+
+
+class PromptInputValidationError(Exception):
+    def __init__(self, errors: list[dict[str, Any]]) -> None:
+        super().__init__("Entrada inválida.")
+        self.errors = errors
